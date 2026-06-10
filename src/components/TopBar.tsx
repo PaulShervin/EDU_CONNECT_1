@@ -1,0 +1,24 @@
+import { Search, Bell } from "lucide-react";
+
+export function TopBar({ placeholder = "Search colleges, courses, exams, and more..." }: { placeholder?: string }) {
+  return (
+    <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl border-b border-border">
+      <div className="flex items-center gap-4 px-6 lg:px-8 py-4">
+        <div className="flex-1 max-w-3xl mx-auto relative">
+          <Search className="absolute left-4 top-1/2 -translate-y-1/2 size-4 text-muted-foreground" />
+          <input
+            type="search"
+            placeholder={placeholder}
+            className="w-full pl-11 pr-16 py-3 rounded-2xl bg-card border border-border text-sm shadow-soft focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-primary/30 transition"
+          />
+          <kbd className="absolute right-4 top-1/2 -translate-y-1/2 text-[10px] font-mono px-2 py-1 rounded-md bg-muted text-muted-foreground border border-border">⌘K</kbd>
+        </div>
+        <button className="relative size-10 rounded-xl bg-card border border-border grid place-items-center hover:bg-accent transition">
+          <Bell className="size-[18px]" />
+          <span className="absolute -top-1 -right-1 size-4 grid place-items-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground">3</span>
+        </button>
+        <div className="size-10 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">A</div>
+      </div>
+    </header>
+  );
+}
