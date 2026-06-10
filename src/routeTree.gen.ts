@@ -9,38 +9,209 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
+import { Route as SignupRouteImport } from './routes/signup'
+import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as AppSeniorsRouteImport } from './routes/_app.seniors'
+import { Route as AppSavedRouteImport } from './routes/_app.saved'
+import { Route as AppReviewsRouteImport } from './routes/_app.reviews'
+import { Route as AppProfileRouteImport } from './routes/_app.profile'
+import { Route as AppPredictorRouteImport } from './routes/_app.predictor'
+import { Route as AppNotificationsRouteImport } from './routes/_app.notifications'
+import { Route as AppExploreRouteImport } from './routes/_app.explore'
+import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
+import { Route as AppCompareRouteImport } from './routes/_app.compare'
+import { Route as AppAiRouteImport } from './routes/_app.ai'
+import { Route as AppActivityRouteImport } from './routes/_app.activity'
 
+const SignupRoute = SignupRouteImport.update({
+  id: '/signup',
+  path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AppSeniorsRoute = AppSeniorsRouteImport.update({
+  id: '/seniors',
+  path: '/seniors',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSavedRoute = AppSavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppReviewsRoute = AppReviewsRouteImport.update({
+  id: '/reviews',
+  path: '/reviews',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppProfileRoute = AppProfileRouteImport.update({
+  id: '/profile',
+  path: '/profile',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPredictorRoute = AppPredictorRouteImport.update({
+  id: '/predictor',
+  path: '/predictor',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppNotificationsRoute = AppNotificationsRouteImport.update({
+  id: '/notifications',
+  path: '/notifications',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppExploreRoute = AppExploreRouteImport.update({
+  id: '/explore',
+  path: '/explore',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardRoute = AppDashboardRouteImport.update({
+  id: '/dashboard',
+  path: '/dashboard',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCompareRoute = AppCompareRouteImport.update({
+  id: '/compare',
+  path: '/compare',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppAiRoute = AppAiRouteImport.update({
+  id: '/ai',
+  path: '/ai',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppActivityRoute = AppActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
+  getParentRoute: () => AppRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/signup': typeof SignupRoute
+  '/activity': typeof AppActivityRoute
+  '/ai': typeof AppAiRoute
+  '/compare': typeof AppCompareRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/explore': typeof AppExploreRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/predictor': typeof AppPredictorRoute
+  '/profile': typeof AppProfileRoute
+  '/reviews': typeof AppReviewsRoute
+  '/saved': typeof AppSavedRoute
+  '/seniors': typeof AppSeniorsRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/signup': typeof SignupRoute
+  '/activity': typeof AppActivityRoute
+  '/ai': typeof AppAiRoute
+  '/compare': typeof AppCompareRoute
+  '/dashboard': typeof AppDashboardRoute
+  '/explore': typeof AppExploreRoute
+  '/notifications': typeof AppNotificationsRoute
+  '/predictor': typeof AppPredictorRoute
+  '/profile': typeof AppProfileRoute
+  '/reviews': typeof AppReviewsRoute
+  '/saved': typeof AppSavedRoute
+  '/seniors': typeof AppSeniorsRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/signup': typeof SignupRoute
+  '/_app/activity': typeof AppActivityRoute
+  '/_app/ai': typeof AppAiRoute
+  '/_app/compare': typeof AppCompareRoute
+  '/_app/dashboard': typeof AppDashboardRoute
+  '/_app/explore': typeof AppExploreRoute
+  '/_app/notifications': typeof AppNotificationsRoute
+  '/_app/predictor': typeof AppPredictorRoute
+  '/_app/profile': typeof AppProfileRoute
+  '/_app/reviews': typeof AppReviewsRoute
+  '/_app/saved': typeof AppSavedRoute
+  '/_app/seniors': typeof AppSeniorsRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/'
+  fullPaths:
+    | '/'
+    | '/signup'
+    | '/activity'
+    | '/ai'
+    | '/compare'
+    | '/dashboard'
+    | '/explore'
+    | '/notifications'
+    | '/predictor'
+    | '/profile'
+    | '/reviews'
+    | '/saved'
+    | '/seniors'
   fileRoutesByTo: FileRoutesByTo
-  to: '/'
-  id: '__root__' | '/'
+  to:
+    | '/'
+    | '/signup'
+    | '/activity'
+    | '/ai'
+    | '/compare'
+    | '/dashboard'
+    | '/explore'
+    | '/notifications'
+    | '/predictor'
+    | '/profile'
+    | '/reviews'
+    | '/saved'
+    | '/seniors'
+  id:
+    | '__root__'
+    | '/'
+    | '/_app'
+    | '/signup'
+    | '/_app/activity'
+    | '/_app/ai'
+    | '/_app/compare'
+    | '/_app/dashboard'
+    | '/_app/explore'
+    | '/_app/notifications'
+    | '/_app/predictor'
+    | '/_app/profile'
+    | '/_app/reviews'
+    | '/_app/saved'
+    | '/_app/seniors'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  SignupRoute: typeof SignupRoute
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
+    '/signup': {
+      id: '/signup'
+      path: '/signup'
+      fullPath: '/signup'
+      preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/': {
       id: '/'
       path: '/'
@@ -48,11 +219,120 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof IndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/_app/seniors': {
+      id: '/_app/seniors'
+      path: '/seniors'
+      fullPath: '/seniors'
+      preLoaderRoute: typeof AppSeniorsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/saved': {
+      id: '/_app/saved'
+      path: '/saved'
+      fullPath: '/saved'
+      preLoaderRoute: typeof AppSavedRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/reviews': {
+      id: '/_app/reviews'
+      path: '/reviews'
+      fullPath: '/reviews'
+      preLoaderRoute: typeof AppReviewsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/profile': {
+      id: '/_app/profile'
+      path: '/profile'
+      fullPath: '/profile'
+      preLoaderRoute: typeof AppProfileRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/predictor': {
+      id: '/_app/predictor'
+      path: '/predictor'
+      fullPath: '/predictor'
+      preLoaderRoute: typeof AppPredictorRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/notifications': {
+      id: '/_app/notifications'
+      path: '/notifications'
+      fullPath: '/notifications'
+      preLoaderRoute: typeof AppNotificationsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/explore': {
+      id: '/_app/explore'
+      path: '/explore'
+      fullPath: '/explore'
+      preLoaderRoute: typeof AppExploreRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboard': {
+      id: '/_app/dashboard'
+      path: '/dashboard'
+      fullPath: '/dashboard'
+      preLoaderRoute: typeof AppDashboardRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/compare': {
+      id: '/_app/compare'
+      path: '/compare'
+      fullPath: '/compare'
+      preLoaderRoute: typeof AppCompareRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/ai': {
+      id: '/_app/ai'
+      path: '/ai'
+      fullPath: '/ai'
+      preLoaderRoute: typeof AppAiRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/activity': {
+      id: '/_app/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof AppActivityRouteImport
+      parentRoute: typeof AppRoute
+    }
   }
 }
 
+interface AppRouteChildren {
+  AppActivityRoute: typeof AppActivityRoute
+  AppAiRoute: typeof AppAiRoute
+  AppCompareRoute: typeof AppCompareRoute
+  AppDashboardRoute: typeof AppDashboardRoute
+  AppExploreRoute: typeof AppExploreRoute
+  AppNotificationsRoute: typeof AppNotificationsRoute
+  AppPredictorRoute: typeof AppPredictorRoute
+  AppProfileRoute: typeof AppProfileRoute
+  AppReviewsRoute: typeof AppReviewsRoute
+  AppSavedRoute: typeof AppSavedRoute
+  AppSeniorsRoute: typeof AppSeniorsRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppActivityRoute: AppActivityRoute,
+  AppAiRoute: AppAiRoute,
+  AppCompareRoute: AppCompareRoute,
+  AppDashboardRoute: AppDashboardRoute,
+  AppExploreRoute: AppExploreRoute,
+  AppNotificationsRoute: AppNotificationsRoute,
+  AppPredictorRoute: AppPredictorRoute,
+  AppProfileRoute: AppProfileRoute,
+  AppReviewsRoute: AppReviewsRoute,
+  AppSavedRoute: AppSavedRoute,
+  AppSeniorsRoute: AppSeniorsRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  AppRoute: AppRouteWithChildren,
+  SignupRoute: SignupRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
