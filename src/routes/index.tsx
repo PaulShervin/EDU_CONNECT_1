@@ -163,7 +163,7 @@ function Nav() {
           {navLinks.map((n) => (
             <Link
               key={n.to}
-              to={n.to}
+              to={n.to as any}
               className="hover:text-white transition-colors flex items-center gap-1.5"
             >
               {n.label}
