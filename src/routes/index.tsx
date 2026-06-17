@@ -40,14 +40,14 @@ export const Route = createFileRoute("/")({
   component: Landing,
 });
 
-const navLinks = [
+const navLinks: { to: string; label: string; badge?: boolean }[] = [
   { to: "/explore", label: "Colleges" },
   { to: "/compare", label: "Compare" },
   { to: "/seniors", label: "Seniors" },
   { to: "/ai", label: "AI Assistant", badge: true },
   { to: "/reviews", label: "Reviews" },
   { to: "/predictor", label: "Predictor" },
-] as const;
+];
 
 const features = [
   {
