@@ -1,6 +1,10 @@
 import { Search, Bell } from "lucide-react";
+import { useAuth } from "@/hooks/useAuth";
 
 export function TopBar({ placeholder = "Search colleges, courses, exams, and more..." }: { placeholder?: string }) {
+  const { userData } = useAuth();
+  const initial = userData?.fullName ? userData.fullName[0].toUpperCase() : "A";
+
   return (
     <header className="sticky top-0 z-30 bg-background/80 backdrop-blur-xl border-b border-border">
       <div className="flex items-center gap-4 px-6 lg:px-8 py-4">
@@ -17,7 +21,7 @@ export function TopBar({ placeholder = "Search colleges, courses, exams, and mor
           <Bell className="size-[18px]" />
           <span className="absolute -top-1 -right-1 size-4 grid place-items-center rounded-full bg-destructive text-[10px] font-semibold text-destructive-foreground">3</span>
         </button>
-        <div className="size-10 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">A</div>
+        <div className="size-10 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">{initial}</div>
       </div>
     </header>
   );

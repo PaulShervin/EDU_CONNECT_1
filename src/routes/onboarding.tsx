@@ -15,8 +15,11 @@ import {
   Calendar,
   Wallet,
   Building2,
+  Loader2,
 } from "lucide-react";
 import { RobotMascot, StudentMascot } from "@/components/Mascots";
+import { useAuth } from "@/hooks/useAuth";
+import { toast } from "sonner";
 
 export const Route = createFileRoute("/onboarding")({
   head: () => ({
@@ -38,12 +41,63 @@ const steps = [
 
 function Onboarding() {
   const navigate = useNavigate();
+  const { saveOnboarding } = useAuth();
   const [step, setStep] = useState(1); // 1..5
+  const [saving, setSaving] = useState(false);
   const total = steps.length;
 
-  const next = () => {
-    if (step < total) setStep(step + 1);
-    else navigate({ to: "/dashboard" });
+  const [onboardingData, setOnboardingData] = useState({
+    grade: "Class 12",
+    location: "",
+    targetYear: "",
+    school: "",
+    interests: [] as string[],
+    favoriteSubjects: [] as string[],
+    goals: [] as string[],
+    preferredLocation: [] as string[],
+    budgetRange: [] as string[],
+    collegeType: "",
+    familyIncome: "",
+  });
+
+  const handleDataChange = (fields: Partial<typeof onboardingData>) => {
+    setOnboardingData((prev) => ({
+      ...prev,
+      ...fields,
+    }));
+  };
+
+  const next = async () => {
+    if (step < total) {
+      // Basic validation for Step 1
+      if (step === 1) {
+        if (!onboardingData.location.trim()) {
+          toast.error("Please enter your Location");
+          return;
+        }
+        if (!onboardingData.targetYear.trim()) {
+          toast.error("Please enter your Target Year");
+          return;
+        }
+        if (!onboardingData.school.trim()) {
+          toast.error("Please enter your School or Coaching center");
+          return;
+        }
+      }
+      setStep(step + 1);
+    } else {
+      setSaving(true);
+      try {
+        await saveOnboarding(onboardingData);
+        toast.success("Profile customized successfully!");
+        navigate({ to: "/dashboard" });
+      } catch (error: any) {
+        console.error(error);
+        toast.error("Failed to save onboarding data: " + error.message);
+      } finally {
+        setSaving(false);
+      }
+    }
   };
   const back = () => step > 1 && setStep(step - 1);
 
@@ -159,11 +213,11 @@ function Onboarding() {
                 exit={{ opacity: 0, x: -16 }}
                 transition={{ duration: 0.2 }}
               >
-                {step === 1 && <StepYou />}
-                {step === 2 && <StepInterests />}
-                {step === 3 && <StepGoals />}
-                {step === 4 && <StepPreferences />}
-                {step === 5 && <StepComplete />}
+                {step === 1 && <StepYou data={onboardingData} onChange={handleDataChange} />}
+                {step === 2 && <StepInterests data={onboardingData} onChange={handleDataChange} />}
+                {step === 3 && <StepGoals data={onboardingData} onChange={handleDataChange} />}
+                {step === 4 && <StepPreferences data={onboardingData} onChange={handleDataChange} />}
+                {step === 5 && <StepComplete data={onboardingData} />}
               </motion.div>
             </AnimatePresence>
           </div>
@@ -172,16 +226,25 @@ function Onboarding() {
           <div className="mt-8 flex items-center justify-between gap-3">
             <button
               onClick={back}
-              disabled={step === 1}
+              disabled={step === 1 || saving}
               className="px-5 py-3 rounded-2xl border border-border text-sm font-medium flex items-center gap-2 disabled:opacity-40 disabled:cursor-not-allowed hover:bg-accent transition"
             >
               <ArrowLeft className="size-4" /> Back
             </button>
             <button
               onClick={next}
-              className="flex-1 max-w-xs py-3.5 rounded-2xl gradient-brand text-white font-medium flex items-center justify-center gap-2 shadow-glow hover:opacity-95 transition"
+              disabled={saving}
+              className="flex-1 max-w-xs py-3.5 rounded-2xl gradient-brand text-white font-medium flex items-center justify-center gap-2 shadow-glow hover:opacity-95 transition disabled:opacity-50"
             >
-              {step === total ? "Go to Dashboard" : "Continue"} <ArrowRight className="size-4" />
+              {saving ? (
+                <>
+                  <Loader2 className="size-4 animate-spin" /> Saving...
+                </>
+              ) : (
+                <>
+                  {step === total ? "Go to Dashboard" : "Continue"} <ArrowRight className="size-4" />
+                </>
+              )}
             </button>
           </div>
 
@@ -218,7 +281,7 @@ function Chip({ active, onClick, children }: any) {
       className={`px-4 py-2.5 rounded-xl text-sm font-medium border transition ${
         active
           ? "gradient-brand text-white border-transparent shadow-soft"
-          : "bg-background border-border hover:border-primary/40 hover:bg-accent"
+          : "bg-background border-border hover:border-primary/40 hover:bg-accent text-foreground"
       }`}
     >
       {children}
@@ -226,14 +289,26 @@ function Chip({ active, onClick, children }: any) {
   );
 }
 
-function Toggleable({ options }: { options: string[] }) {
-  const [sel, setSel] = useState<string[]>([]);
-  const toggle = (o: string) =>
-    setSel((s) => (s.includes(o) ? s.filter((x) => x !== o) : [...s, o]));
+function Toggleable({
+  options,
+  value,
+  onChange,
+}: {
+  options: string[];
+  value: string[];
+  onChange: (val: string[]) => void;
+}) {
+  const toggle = (o: string) => {
+    if (value.includes(o)) {
+      onChange(value.filter((x) => x !== o));
+    } else {
+      onChange([...value, o]);
+    }
+  };
   return (
     <div className="flex flex-wrap gap-2">
       {options.map((o) => (
-        <Chip key={o} active={sel.includes(o)} onClick={() => toggle(o)}>
+        <Chip key={o} active={value.includes(o)} onClick={() => toggle(o)}>
           {o}
         </Chip>
       ))}
@@ -241,8 +316,7 @@ function Toggleable({ options }: { options: string[] }) {
   );
 }
 
-function StepYou() {
-  const [grade, setGrade] = useState("Class 12");
+function StepYou({ data, onChange }: { data: any; onChange: (fields: any) => void }) {
   return (
     <div>
       <SectionHeader icon={GraduationCap} title="Tell us about you" subtitle="Helps us match the right colleges and mentors." />
@@ -251,23 +325,40 @@ function StepYou() {
           <label className="text-xs font-semibold text-muted-foreground">I'm currently in</label>
           <div className="mt-2 flex flex-wrap gap-2">
             {["Class 10", "Class 12", "JEE Aspirant", "NEET Aspirant", "Graduated"].map((g) => (
-              <Chip key={g} active={grade === g} onClick={() => setGrade(g)}>
+              <Chip key={g} active={data.grade === g} onClick={() => onChange({ grade: g })}>
                 {g}
               </Chip>
             ))}
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
-          <Input icon={MapPin} placeholder="City / State" label="Location" />
-          <Input icon={Calendar} placeholder="e.g. 2026" label="Target Year" />
+          <Input
+            icon={MapPin}
+            placeholder="City / State"
+            label="Location"
+            value={data.location}
+            onChange={(e: any) => onChange({ location: e.target.value })}
+          />
+          <Input
+            icon={Calendar}
+            placeholder="e.g. 2026"
+            label="Target Year"
+            value={data.targetYear}
+            onChange={(e: any) => onChange({ targetYear: e.target.value })}
+          />
         </div>
-        <Input placeholder="Your current school / coaching" label="School" />
+        <Input
+          placeholder="Your current school / coaching"
+          label="School"
+          value={data.school}
+          onChange={(e: any) => onChange({ school: e.target.value })}
+        />
       </div>
     </div>
   );
 }
 
-function StepInterests() {
+function StepInterests({ data, onChange }: { data: any; onChange: (fields: any) => void }) {
   return (
     <div>
       <SectionHeader
@@ -290,18 +381,33 @@ function StepInterests() {
           "Liberal Arts",
           "Psychology",
         ]}
+        value={data.interests}
+        onChange={(val) => onChange({ interests: val })}
       />
       <div className="mt-6">
         <label className="text-xs font-semibold text-muted-foreground">Favorite subjects</label>
         <div className="mt-2">
-          <Toggleable options={["Math", "Physics", "Chemistry", "Biology", "English", "Economics", "CS"]} />
+          <Toggleable
+            options={["Math", "Physics", "Chemistry", "Biology", "English", "Economics", "CS"]}
+            value={data.favoriteSubjects}
+            onChange={(val) => onChange({ favoriteSubjects: val })}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function StepGoals() {
+function StepGoals({ data, onChange }: { data: any; onChange: (fields: any) => void }) {
+  const toggleGoal = (g: string) => {
+    const activeGoals = data.goals || [];
+    if (activeGoals.includes(g)) {
+      onChange({ goals: activeGoals.filter((x: string) => x !== g) });
+    } else {
+      onChange({ goals: [...activeGoals, g] });
+    }
+  };
+
   return (
     <div>
       <SectionHeader icon={Target} title="What's your goal?" subtitle="We'll shape recommendations around what you want next." />
@@ -312,30 +418,35 @@ function StepGoals() {
           { t: "Crack JEE / NEET", d: "Need prep + college strategy" },
           { t: "Study Abroad", d: "Global universities & scholarships" },
         ].map((g) => (
-          <GoalCard key={g.t} title={g.t} desc={g.d} />
+          <GoalCard
+            key={g.t}
+            title={g.t}
+            desc={g.d}
+            active={(data.goals || []).includes(g.t)}
+            onClick={() => toggleGoal(g.t)}
+          />
         ))}
       </div>
     </div>
   );
 }
 
-function GoalCard({ title, desc }: { title: string; desc: string }) {
-  const [on, setOn] = useState(false);
+function GoalCard({ title, desc, active, onClick }: { title: string; desc: string; active: boolean; onClick: () => void }) {
   return (
     <button
       type="button"
-      onClick={() => setOn(!on)}
+      onClick={onClick}
       className={`text-left p-4 rounded-2xl border transition ${
-        on ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-background hover:border-primary/40"
+        active ? "border-primary bg-primary/5 shadow-soft" : "border-border bg-background hover:border-primary/40 text-foreground"
       }`}
     >
       <div className="flex items-start gap-3">
         <div
           className={`size-5 rounded-md grid place-items-center mt-0.5 ${
-            on ? "gradient-brand text-white" : "border border-border"
+            active ? "gradient-brand text-white" : "border border-border"
           }`}
         >
-          {on && <Check className="size-3.5" />}
+          {active && <Check className="size-3.5" />}
         </div>
         <div>
           <div className="font-semibold text-sm">{title}</div>
@@ -346,7 +457,7 @@ function GoalCard({ title, desc }: { title: string; desc: string }) {
   );
 }
 
-function StepPreferences() {
+function StepPreferences({ data, onChange }: { data: any; onChange: (fields: any) => void }) {
   return (
     <div>
       <SectionHeader icon={Settings2} title="Your preferences" subtitle="Filter the noise. Show only what matters to you." />
@@ -354,25 +465,45 @@ function StepPreferences() {
         <div>
           <label className="text-xs font-semibold text-muted-foreground">Preferred location</label>
           <div className="mt-2">
-            <Toggleable options={["Any", "North", "South", "East", "West", "Metro Cities", "Abroad"]} />
+            <Toggleable
+              options={["Any", "North", "South", "East", "West", "Metro Cities", "Abroad"]}
+              value={data.preferredLocation}
+              onChange={(val) => onChange({ preferredLocation: val })}
+            />
           </div>
         </div>
         <div>
           <label className="text-xs font-semibold text-muted-foreground">Budget range</label>
           <div className="mt-2">
-            <Toggleable options={["< 2L / yr", "2L - 5L", "5L - 10L", "10L+", "Need scholarship"]} />
+            <Toggleable
+              options={["< 2L / yr", "2L - 5L", "5L - 10L", "10L+", "Need scholarship"]}
+              value={data.budgetRange}
+              onChange={(val) => onChange({ budgetRange: val })}
+            />
           </div>
         </div>
         <div className="grid sm:grid-cols-2 gap-4">
-          <Input icon={Building2} placeholder="Govt / Private / Both" label="College Type" />
-          <Input icon={Wallet} placeholder="Optional" label="Family income" />
+          <Input
+            icon={Building2}
+            placeholder="Govt / Private / Both"
+            label="College Type"
+            value={data.collegeType}
+            onChange={(e: any) => onChange({ collegeType: e.target.value })}
+          />
+          <Input
+            icon={Wallet}
+            placeholder="Optional"
+            label="Family income"
+            value={data.familyIncome}
+            onChange={(e: any) => onChange({ familyIncome: e.target.value })}
+          />
         </div>
       </div>
     </div>
   );
 }
 
-function StepComplete() {
+function StepComplete({ data }: { data: any }) {
   return (
     <div className="text-center py-6">
       <div className="mx-auto size-20 rounded-3xl gradient-brand grid place-items-center text-white shadow-glow">
@@ -385,7 +516,7 @@ function StepComplete() {
       </p>
       <div className="mt-6 grid grid-cols-3 gap-3 max-w-md mx-auto">
         {[
-          { v: "12", l: "Matched Colleges" },
+          { v: data.interests.length > 0 ? String(data.interests.length * 3 + 2) : "12", l: "Matched Colleges" },
           { v: "8", l: "Recommended Seniors" },
           { v: "92%", l: "Profile Strength" },
         ].map((s) => (
@@ -399,7 +530,7 @@ function StepComplete() {
   );
 }
 
-function Input({ icon: Icon, placeholder, label, type = "text" }: any) {
+function Input({ icon: Icon, placeholder, label, type = "text", value, onChange }: any) {
   return (
     <div>
       {label && <label className="text-xs font-semibold text-muted-foreground">{label}</label>}
@@ -408,7 +539,9 @@ function Input({ icon: Icon, placeholder, label, type = "text" }: any) {
         <input
           type={type}
           placeholder={placeholder}
-          className={`w-full ${Icon ? "pl-11" : "pl-4"} pr-4 py-3.5 rounded-2xl bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-primary/30 transition text-sm`}
+          value={value}
+          onChange={onChange}
+          className={`w-full ${Icon ? "pl-11" : "pl-4"} pr-4 py-3.5 rounded-2xl bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring/30 focus:border-primary/30 transition text-sm text-foreground`}
         />
       </div>
     </div>

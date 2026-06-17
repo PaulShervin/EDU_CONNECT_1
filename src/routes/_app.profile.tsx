@@ -1,6 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { BadgeCheck, MapPin, BookOpen, Wallet, GraduationCap, Sparkles, Target, Activity, Star, MessageSquare, Heart, Settings } from "lucide-react";
-import { colleges, seniors, activity } from "@/lib/mock";
+import { BadgeCheck, MapPin, BookOpen, Wallet, GraduationCap, Sparkles, Target, Activity, Star, MessageSquare, Heart, Settings, Loader2 } from "lucide-react";
+import { seniors, activity } from "@/lib/mock";
+import { useColleges } from "@/hooks/useColleges";
+import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/_app/profile")({
   head: () => ({ meta: [{ title: "Profile — Edu_Connect" }, { name: "description", content: "Your student identity, AI profile and college journey at a glance." }] }),
@@ -8,6 +10,53 @@ export const Route = createFileRoute("/_app/profile")({
 });
 
 function Profile() {
+  const { userData } = useAuth();
+  const { colleges, loading: collegesLoading } = useColleges();
+
+  const userInitial = userData?.fullName ? userData.fullName[0].toUpperCase() : "A";
+  const userFullName = userData?.fullName || "Aspirant";
+  const userGrade = userData?.grade || "Class 12";
+  const userTargetYear = userData?.targetYear || "2026";
+  const userLocation = userData?.location || "Not specified";
+  const userSchool = userData?.school || "Not specified";
+
+  const tags = [
+    ...(userData?.interests || []).slice(0, 3).map((t: string) => `#${t.replace(/\s+/g, "")}`),
+    userData?.location ? `#${userData.location.replace(/\s+/g, "")}` : "",
+    userData?.school ? `#${userData.school.replace(/\s+/g, "")}` : "",
+  ].filter(Boolean);
+
+  const interestedIn = userData?.interests && userData.interests.length > 0 
+    ? userData.interests.join(", ") 
+    : "No interests selected";
+    
+  const preferredLocation = userData?.preferredLocation && userData.preferredLocation.length > 0
+    ? userData.preferredLocation.join(", ")
+    : "Any";
+
+  const budget = userData?.budgetRange && userData.budgetRange.length > 0
+    ? userData.budgetRange.join(", ")
+    : "No preference";
+
+  const stream = (userData?.interests || []).includes("Engineering")
+    ? "Engineering"
+    : (userData?.interests || []).includes("Medical")
+      ? "Medical"
+      : "Science / General";
+  
+  const branchFocus = (userData?.interests || [])
+    .filter((i: string) => i !== "Engineering" && i !== "Medical")
+    .slice(0, 2)
+    .join(" / ") || "Not specified";
+
+  const preferenceSnapshot = [
+    ["Stream", stream],
+    ["Branch Focus", branchFocus],
+    ["College Type", userData?.collegeType || "Govt / Private / Both"],
+    ["School / Coaching", userSchool],
+    ["Location", userLocation],
+  ];
+
   return (
     <div className="space-y-6">
       <section className="rounded-3xl overflow-hidden border border-border shadow-soft">
@@ -16,12 +65,12 @@ function Profile() {
         </div>
         <div className="bg-card px-6 lg:px-8 pb-6 -mt-12 relative">
           <div className="flex flex-wrap items-end gap-5">
-            <div className="size-28 rounded-3xl gradient-brand border-4 border-card grid place-items-center text-white text-4xl font-bold shadow-glow">A</div>
+            <div className="size-28 rounded-3xl gradient-brand border-4 border-card grid place-items-center text-white text-4xl font-bold shadow-glow">{userInitial}</div>
             <div className="flex-1 min-w-0">
-              <div className="flex items-center gap-2 mt-3"><h1 className="text-2xl font-bold">Arjun R.</h1><BadgeCheck className="size-5 text-primary" /></div>
-              <p className="text-muted-foreground text-sm">Aspirant · Class 12 · JEE Main 2024</p>
+              <div className="flex items-center gap-2 mt-3"><h1 className="text-2xl font-bold">{userFullName}</h1><BadgeCheck className="size-5 text-primary" /></div>
+              <p className="text-muted-foreground text-sm">Aspirant · {userGrade} · Target Year {userTargetYear}</p>
               <div className="mt-3 flex flex-wrap gap-2">
-                {["#CSE","#AI&ML","#TamilNadu","#Hosteller","#JEE2024"].map(t=>(
+                {tags.map(t=>(
                   <span key={t} className="text-xs px-2.5 py-1 rounded-full bg-accent text-primary font-medium">{t}</span>
                 ))}
               </div>
@@ -55,10 +104,10 @@ function Profile() {
           <p className="text-sm text-muted-foreground mt-1">Your interests, preferences and persona — distilled.</p>
           <div className="mt-4 grid sm:grid-cols-2 gap-3">
             {[
-              { i: BookOpen, l: "Interested In", v: "CSE, AI & ML, Data Science" },
-              { i: MapPin, l: "Preferred Location", v: "Tamil Nadu, Karnataka" },
-              { i: GraduationCap, l: "Target Exam", v: "JEE Main 2024 (Rank 12,540)" },
-              { i: Wallet, l: "Budget", v: "Under ₹2 Lakhs / Year" },
+              { i: BookOpen, l: "Interested In", v: interestedIn },
+              { i: MapPin, l: "Preferred Location", v: preferredLocation },
+              { i: GraduationCap, l: "Target Exam / Year", v: `${userGrade} (${userTargetYear})` },
+              { i: Wallet, l: "Budget", v: budget },
             ].map(c=>(
               <div key={c.l} className="flex gap-3 rounded-xl border border-border p-4">
                 <div className="size-10 rounded-lg bg-accent text-primary grid place-items-center shrink-0"><c.i className="size-4" /></div>
@@ -67,7 +116,7 @@ function Profile() {
             ))}
           </div>
           <div className="mt-4 rounded-xl bg-accent/40 border border-accent p-4 text-sm">
-            <span className="font-semibold">AI Summary:</span> Arjun is a CSE-focused aspirant prioritising Tamil Nadu campuses with strong placements. Best matches: <span className="text-primary font-medium">PSG Tech, SSN College, VIT Vellore</span>.
+            <span className="font-semibold">AI Summary:</span> {userFullName} is a {stream}-focused aspirant from {userLocation} currently targetting admission in {userTargetYear}. Preference is {userData?.collegeType || "Govt / Private"} colleges with budget {budget}.
           </div>
         </section>
 
@@ -122,7 +171,7 @@ function Profile() {
         <section className="bg-card rounded-2xl border border-border p-6 shadow-soft">
           <h2 className="font-semibold mb-4 flex items-center gap-2"><Sparkles className="size-4 text-primary" /> Preference Snapshot</h2>
           <ul className="space-y-3 text-sm">
-            {[["Stream","Engineering"],["Branch","CSE / AI"],["College Type","Autonomous / Deemed"],["Hostel","Required"],["Coaching","Self-prep"]].map(([k,v])=>(
+            {preferenceSnapshot.map(([k,v])=>(
               <li key={k} className="flex justify-between border-b border-border pb-2 last:border-0 last:pb-0"><span className="text-muted-foreground">{k}</span><span className="font-medium">{v}</span></li>
             ))}
           </ul>
@@ -145,3 +194,4 @@ function Profile() {
     </div>
   );
 }
+

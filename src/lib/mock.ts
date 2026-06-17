@@ -1,11 +1,4 @@
-export const colleges = [
-  { id: "psg", name: "PSG College of Technology", location: "Coimbatore, Tamil Nadu", match: 92, package: "₹8.5 LPA", placement: "91%", fees: "₹1.72 L", rank: "251-300", tags: ["Autonomous", "AICTE Approved"], rating: 4.6, type: "Autonomous" },
-  { id: "ssn", name: "SSN College of Engineering", location: "Chennai, Tamil Nadu", match: 89, package: "₹7.2 LPA", placement: "89%", fees: "₹2.00 L", rank: "201-250", tags: ["Autonomous", "AICTE Approved"], rating: 4.5, type: "Autonomous" },
-  { id: "vit", name: "VIT Vellore", location: "Vellore, Tamil Nadu", match: 87, package: "₹6.8 LPA", placement: "88%", fees: "₹2.21 L", rank: "101-150", tags: ["Deemed to be University", "UGC Approved"], rating: 4.4, type: "Deemed" },
-  { id: "anna", name: "Anna University, Chennai", location: "Chennai, Tamil Nadu", match: 85, package: "₹6.4 LPA", placement: "86%", fees: "₹0.50 L", rank: "51-100", tags: ["Government", "AICTE Approved"], rating: 4.7, type: "Government" },
-  { id: "iitm", name: "IIT Madras", location: "Chennai, Tamil Nadu", match: 78, package: "₹21.5 LPA", placement: "98%", fees: "₹2.50 L", rank: "1-10", tags: ["Institute of National Importance"], rating: 4.9, type: "Government" },
-  { id: "bits", name: "BITS Pilani", location: "Pilani, Rajasthan", match: 81, package: "₹17.2 LPA", placement: "95%", fees: "₹5.20 L", rank: "11-50", tags: ["Deemed to be University"], rating: 4.8, type: "Deemed" },
-];
+// College data is now managed via Firestore (Admin Panel → /admin)
 
 export const seniors = [
   { id: 1, name: "Rohit Kumar", college: "PSG College of Technology", branch: "CSE", year: "4th Year", hostel: "Hosteller", rating: 4.9, reviews: 128, response: "12 mins", answered: 248, status: "Online", topics: ["Placements","Academics","Hostel Life","Internships","Coding","Campus Life","Hackathons"] },

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Bookmark, Filter, ChevronDown, Heart, Sparkles, Star, TrendingUp, IndianRupee, Users } from "lucide-react";
+import { Bookmark, Filter, ChevronDown, Heart, Sparkles, Star, TrendingUp, IndianRupee, Users, Loader2 } from "lucide-react";
 import { RobotMascot } from "@/components/Mascots";
-import { colleges } from "@/lib/mock";
+import { useColleges } from "@/hooks/useColleges";
 
 export const Route = createFileRoute("/_app/explore")({
   head: () => ({ meta: [{ title: "Explore Colleges — Edu_Connect" }, { name: "description", content: "Discover and shortlist the best colleges that match your goals." }] }),
@@ -17,6 +17,16 @@ const tabs = [
 ];
 
 function Explore() {
+  const { colleges, loading } = useColleges();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">

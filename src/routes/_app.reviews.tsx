@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Star, ThumbsUp, BadgeCheck } from "lucide-react";
-import { colleges } from "@/lib/mock";
+import { Star, ThumbsUp, BadgeCheck, Loader2 } from "lucide-react";
+import { useColleges } from "@/hooks/useColleges";
 
 export const Route = createFileRoute("/_app/reviews")({
   head: () => ({ meta: [{ title: "Reviews — Edu_Connect" }, { name: "description", content: "Honest reviews from real students at top colleges." }] }),
@@ -14,6 +14,16 @@ const reviews = [
 ];
 
 function Reviews() {
+  const { colleges, loading } = useColleges();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-start gap-3">

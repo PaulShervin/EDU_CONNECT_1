@@ -1,14 +1,12 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Plus, Check, X } from "lucide-react";
-import { colleges } from "@/lib/mock";
+import { Plus, Check, X, Loader2 } from "lucide-react";
+import { useColleges } from "@/hooks/useColleges";
 import { Bar, BarChart, ResponsiveContainer, XAxis, YAxis, Tooltip } from "recharts";
 
 export const Route = createFileRoute("/_app/compare")({
   head: () => ({ meta: [{ title: "Compare Colleges — Edu_Connect" }, { name: "description", content: "Side-by-side comparison of colleges across fees, placements, rankings and campus life." }] }),
   component: Compare,
 });
-
-const selected = colleges.slice(0, 3);
 
 const rows = [
   { label: "Fees (1st Year)", k: "fees" },
@@ -18,9 +16,20 @@ const rows = [
   { label: "Type", k: "type" },
 ];
 
-const placementData = selected.map(c => ({ name: c.name.split(" ")[0], package: parseFloat(c.package.replace(/[^\d.]/g,"")), placement: parseInt(c.placement) }));
-
 function Compare() {
+  const { colleges, loading } = useColleges();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
+  const selected = colleges.slice(0, 3);
+  const placementData = selected.map(c => ({ name: c.name.split(" ")[0], package: parseFloat(c.package.replace(/[^\d.]/g,"")), placement: parseInt(c.placement) }));
+
   return (
     <div className="space-y-6">
       <div>

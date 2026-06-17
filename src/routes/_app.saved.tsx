@@ -1,7 +1,8 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Heart, GitCompare, Trash2, MessageSquare, Bookmark, ArrowRight, BadgeCheck, BookOpen } from "lucide-react";
+import { Heart, GitCompare, Trash2, MessageSquare, Bookmark, ArrowRight, BadgeCheck, BookOpen, Loader2 } from "lucide-react";
 import { StudentMascot } from "@/components/Mascots";
-import { colleges, seniors } from "@/lib/mock";
+import { seniors } from "@/lib/mock";
+import { useColleges } from "@/hooks/useColleges";
 import { PieChart, Pie, Cell, ResponsiveContainer } from "recharts";
 
 export const Route = createFileRoute("/_app/saved")({
@@ -13,6 +14,16 @@ const tabs = [["All",17],["Colleges",8],["Courses",4],["Seniors",5]];
 const pie = [{ name: "Colleges", value: 8, c: "#6D4AFF" }, { name: "Courses", value: 4, c: "#A78BFA" }, { name: "Seniors", value: 5, c: "#F59E0B" }];
 
 function Saved() {
+  const { colleges, loading } = useColleges();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="grid lg:grid-cols-[1fr_360px] gap-6 relative">
       <div className="space-y-6">

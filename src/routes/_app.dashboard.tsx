@@ -1,8 +1,9 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { motion } from "framer-motion";
-import { Bookmark, MessageSquare, Scale, Star, ArrowRight, Heart, Sparkles, Building2, Target, Activity, BarChart3 } from "lucide-react";
+import { Bookmark, MessageSquare, Scale, Star, ArrowRight, Heart, Sparkles, Building2, Target, Activity, BarChart3, Loader2 } from "lucide-react";
 import { RobotMascot } from "@/components/Mascots";
-import { colleges } from "@/lib/mock";
+import { useColleges } from "@/hooks/useColleges";
+import { useAuth } from "@/hooks/useAuth";
 
 export const Route = createFileRoute("/_app/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Edu_Connect" }, { name: "description", content: "Your college journey command center" }] }),
@@ -17,11 +18,14 @@ const stats = [
 ];
 
 function Dashboard() {
+  const { userData } = useAuth();
+  const { colleges, loading: collegesLoading } = useColleges();
+
   return (
     <div className="space-y-6">
       <div className="flex items-start justify-between gap-4">
         <div>
-          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Good Evening, Arjun! 👋</h1>
+          <h1 className="text-2xl lg:text-3xl font-bold tracking-tight">Good Evening, {userData?.fullName || "Aspirant"}! 👋</h1>
           <p className="text-muted-foreground mt-1 text-sm">Here's what's happening with your college journey today.</p>
         </div>
         <button className="hidden md:flex items-center gap-2 px-4 py-2.5 rounded-xl border border-border bg-card text-sm font-medium hover:bg-accent transition">

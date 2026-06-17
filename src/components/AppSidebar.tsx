@@ -1,6 +1,8 @@
-import { Link, useRouterState } from "@tanstack/react-router";
+import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { Home, Building2, Scale, MessageSquare, Sparkles, Star, Target, Heart, Activity, Bell, Settings, GraduationCap, Crown, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useAuth } from "@/hooks/useAuth";
+import { useState } from "react";
 
 const items = [
   { title: "Dashboard", url: "/dashboard", icon: Home },
@@ -18,6 +20,22 @@ const items = [
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
+  const { userData, logOut } = useAuth();
+  const [menuOpen, setMenuOpen] = useState(false);
+  const navigate = useNavigate();
+
+  const name = userData?.fullName || "Aspirant";
+  const role = userData?.grade || "Aspirant";
+  const initial = userData?.fullName ? userData.fullName[0].toUpperCase() : "A";
+
+  const handleLogout = async () => {
+    try {
+      await logOut();
+      navigate({ to: "/signup" });
+    } catch (e) {
+      console.error("Logout failed:", e);
+    }
+  };
 
   return (
     <aside className="hidden lg:flex w-[280px] shrink-0 flex-col border-r border-border bg-sidebar h-screen sticky top-0">
@@ -63,7 +81,7 @@ export function AppSidebar() {
         })}
       </nav>
 
-      <div className="px-3 pb-3 space-y-3">
+      <div className="px-3 pb-3 space-y-3 relative">
         <div className="rounded-2xl p-4 gradient-brand text-white relative overflow-hidden">
           <div className="absolute -top-6 -right-6 size-20 rounded-full bg-white/10" />
           <div className="flex items-center gap-2 text-sm font-semibold relative">
@@ -77,14 +95,38 @@ export function AppSidebar() {
           </button>
         </div>
 
-        <button className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-sidebar-accent transition">
-          <div className="size-9 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">A</div>
-          <div className="flex-1 text-left">
-            <div className="text-sm font-semibold">Arjun R.</div>
-            <div className="text-xs text-muted-foreground">Aspirant</div>
-          </div>
-          <ChevronDown className="size-4 text-muted-foreground" />
-        </button>
+        <div className="relative">
+          {menuOpen && (
+            <div className="absolute bottom-full left-0 w-full mb-2 bg-card border border-border rounded-2xl p-2 shadow-lg z-50 flex flex-col gap-1">
+              <Link
+                to="/profile"
+                onClick={() => setMenuOpen(false)}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-foreground/80 hover:bg-sidebar-accent hover:text-foreground transition-all"
+              >
+                <Settings className="size-4" /> Profile & Settings
+              </Link>
+              <button
+                onClick={handleLogout}
+                className="flex items-center gap-2.5 px-3 py-2 rounded-xl text-sm font-medium text-destructive hover:bg-destructive/10 transition-all text-left w-full"
+              >
+                <ChevronDown className="size-4 rotate-180" /> Log Out
+              </button>
+            </div>
+          )}
+          <button
+            onClick={() => setMenuOpen(!menuOpen)}
+            className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-sidebar-accent transition"
+          >
+            <div className="size-9 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">
+              {initial}
+            </div>
+            <div className="flex-1 text-left min-w-0">
+              <div className="text-sm font-semibold truncate">{name}</div>
+              <div className="text-xs text-muted-foreground truncate">{role}</div>
+            </div>
+            <ChevronDown className="size-4 text-muted-foreground shrink-0" />
+          </button>
+        </div>
       </div>
     </aside>
   );

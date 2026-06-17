@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { Target, ChevronDown, TrendingUp, Shield, Sparkles } from "lucide-react";
-import { colleges } from "@/lib/mock";
+import { Target, ChevronDown, TrendingUp, Shield, Sparkles, Loader2 } from "lucide-react";
+import { useColleges } from "@/hooks/useColleges";
 
 export const Route = createFileRoute("/_app/predictor")({
   head: () => ({ meta: [{ title: "Admission Predictor — Edu_Connect" }, { name: "description", content: "Predict your admission chances based on rank, category and preferences." }] }),
@@ -8,6 +8,16 @@ export const Route = createFileRoute("/_app/predictor")({
 });
 
 function Predictor() {
+  const { colleges, loading } = useColleges();
+
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center py-20">
+        <Loader2 className="size-8 animate-spin text-primary" />
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
