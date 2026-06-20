@@ -3,6 +3,7 @@ import { useState, useEffect } from "react";
 import {
   collection,
   addDoc,
+  writeBatch,
   updateDoc,
   deleteDoc,
   doc,
@@ -12,6 +13,7 @@ import {
 } from "firebase/firestore";
 import { db } from "@/lib/firebase";
 import type { College } from "@/hooks/useColleges";
+import { collegeData } from "@/lib/collegeData";
 import { toast } from "sonner";
 import {
   Shield,
@@ -32,6 +34,8 @@ import {
   Eye,
   EyeOff,
   Lock,
+  Database,
+  Upload,
   Mail,
 } from "lucide-react";
 
@@ -242,6 +246,7 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
   const [saving, setSaving] = useState(false);
   const [tagInput, setTagInput] = useState("");
   const [deleteConfirm, setDeleteConfirm] = useState<string | null>(null);
+  const [seeding, setSeeding] = useState(false);
 
   // ── Real-time Firestore subscription ──────────────────────────────────────
   useEffect(() => {
@@ -344,6 +349,46 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
     setFormData((prev) => ({ ...prev, tags: prev.tags.filter((t) => t !== tag) }));
   };
 
+  // ── Bulk seed Tamil Nadu colleges ──────────────────────────────────────────
+  const handleSeedColleges = async () => {
+    if (colleges.length > 0) {
+      const confirmed = window.confirm(
+        `You already have ${colleges.length} colleges. This will add ${collegeData.length} Tamil Nadu colleges. Continue?`
+      );
+      if (!confirmed) return;
+    }
+
+    setSeeding(true);
+    try {
+      // Firestore batch writes (max 500 per batch)
+      const batchSize = 450;
+      let added = 0;
+
+      for (let i = 0; i < collegeData.length; i += batchSize) {
+        const batch = writeBatch(db);
+        const chunk = collegeData.slice(i, i + batchSize);
+
+        for (const college of chunk) {
+          const docRef = doc(collection(db, "colleges"));
+          batch.set(docRef, {
+            ...college,
+            createdAt: new Date().toISOString(),
+          });
+        }
+
+        await batch.commit();
+        added += chunk.length;
+      }
+
+      toast.success(`✅ Successfully added ${added} Tamil Nadu colleges!`);
+    } catch (error: any) {
+      console.error("Error seeding colleges:", error);
+      toast.error(error?.message || "Failed to seed colleges. Check Firestore rules.");
+    } finally {
+      setSeeding(false);
+    }
+  };
+
   return (
     <div className="min-h-screen bg-background">
       {/* ── Top Bar ─────────────────────────────────────────────────────────── */}
@@ -405,12 +450,25 @@ function AdminDashboard({ onLogout }: { onLogout: () => void }) {
               Add, edit, or remove colleges. Changes reflect instantly on junior pages.
             </p>
           </div>
-          <button
-            onClick={openAddForm}
-            className="px-5 py-2.5 rounded-xl gradient-brand text-white text-sm font-medium shadow-glow flex items-center gap-2 hover:opacity-90 transition"
-          >
-            <Plus className="size-4" /> Add College
-          </button>
+          <div className="flex items-center gap-3">
+            <button
+              onClick={handleSeedColleges}
+              disabled={seeding}
+              className="px-5 py-2.5 rounded-xl border-2 border-emerald-500/30 bg-emerald-50 text-emerald-700 text-sm font-medium flex items-center gap-2 hover:bg-emerald-100 disabled:opacity-60 transition"
+            >
+              {seeding ? (
+                <><Loader2 className="size-4 animate-spin" /> Seeding...</>
+              ) : (
+                <><Database className="size-4" /> Seed TN Colleges ({collegeData.length})</>
+              )}
+            </button>
+            <button
+              onClick={openAddForm}
+              className="px-5 py-2.5 rounded-xl gradient-brand text-white text-sm font-medium shadow-glow flex items-center gap-2 hover:opacity-90 transition"
+            >
+              <Plus className="size-4" /> Add College
+            </button>
+          </div>
         </div>
 
         {/* ── College List ──────────────────────────────────────────────────── */}

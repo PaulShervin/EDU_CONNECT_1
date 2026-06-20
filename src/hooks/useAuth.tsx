@@ -6,9 +6,52 @@ import {
   signOut,
   onAuthStateChanged,
   updateProfile,
+  deleteUser,
+  EmailAuthProvider,
+  reauthenticateWithCredential,
 } from "firebase/auth";
-import { doc, getDoc, setDoc, updateDoc } from "firebase/firestore";
+import { doc, getDoc, setDoc, updateDoc, deleteDoc } from "firebase/firestore";
 import { auth, db } from "@/lib/firebase";
+
+// ── Helper: compress an image file to a small Base64 JPEG string ─────────────
+function compressImage(file: File, maxSize = 200, quality = 0.7): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const img = new Image();
+      img.onload = () => {
+        // Calculate new dimensions (fit within maxSize x maxSize)
+        let width = img.width;
+        let height = img.height;
+        if (width > height) {
+          if (width > maxSize) {
+            height = Math.round((height * maxSize) / width);
+            width = maxSize;
+          }
+        } else {
+          if (height > maxSize) {
+            width = Math.round((width * maxSize) / height);
+            height = maxSize;
+          }
+        }
+
+        // Draw onto a canvas and export as compressed JPEG
+        const canvas = document.createElement("canvas");
+        canvas.width = width;
+        canvas.height = height;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) return reject(new Error("Canvas not supported"));
+        ctx.drawImage(img, 0, 0, width, height);
+        const base64 = canvas.toDataURL("image/jpeg", quality);
+        resolve(base64); // e.g. "data:image/jpeg;base64,/9j/4AAQ..."
+      };
+      img.onerror = () => reject(new Error("Failed to load image"));
+      img.src = e.target?.result as string;
+    };
+    reader.onerror = () => reject(new Error("Failed to read file"));
+    reader.readAsDataURL(file);
+  });
+}
 
 interface AuthContextType {
   user: User | null;
@@ -18,6 +61,9 @@ interface AuthContextType {
   logIn: (email: string, password: string) => Promise<void>;
   logOut: () => Promise<void>;
   saveOnboarding: (data: any) => Promise<void>;
+  updateUserProfile: (data: any) => Promise<void>;
+  uploadProfilePhoto: (file: File) => Promise<string>;
+  deleteAccount: (password: string) => Promise<void>;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -28,8 +74,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
+    let authResolved = false;
+
+    // Safety timeout: if onAuthStateChanged never fires (Firebase not connected,
+    // network issues, etc.), stop loading after 5 seconds so the app doesn't hang.
+    const safetyTimer = setTimeout(() => {
+      if (!authResolved) {
+        console.warn("Auth state listener timed out — treating user as not logged in");
+        authResolved = true;
+        setUser(null);
+        setUserData(null);
+        setLoading(false);
+      }
+    }, 5000);
+
     // Listen to Firebase auth state
     const unsubscribe = onAuthStateChanged(auth, async (currentUser) => {
+      authResolved = true;
+      clearTimeout(safetyTimer);
+
       if (currentUser) {
         setUser(currentUser);
         try {
@@ -73,30 +136,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     });
 
-    return () => unsubscribe();
+    return () => {
+      clearTimeout(safetyTimer);
+      unsubscribe();
+    };
   }, []);
 
   const signUp = async (email: string, password: string, fullName: string) => {
     setLoading(true);
     try {
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const newUser = userCredential.user;
-      
-      // Update Firebase Auth profile display name
-      await updateProfile(newUser, { displayName: fullName });
+      const cred = await createUserWithEmailAndPassword(auth, email, password);
+      await updateProfile(cred.user, { displayName: fullName });
 
-      // Create document in Firestore
-      const initialUserData = {
-        uid: newUser.uid,
+      const userDocRef = doc(db, "users", cred.user.uid);
+      const newUserData = {
+        uid: cred.user.uid,
         email,
         fullName,
         onboardingCompleted: false,
         createdAt: new Date().toISOString(),
       };
-      
-      await setDoc(doc(db, "users", newUser.uid), initialUserData);
-      setUserData(initialUserData);
-      setUser(newUser);
+      await setDoc(userDocRef, newUserData);
+      setUserData(newUserData);
+      setUser(cred.user);
     } catch (error) {
       setLoading(false);
       throw error;
@@ -106,16 +168,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const logIn = async (email: string, password: string) => {
     setLoading(true);
     try {
-      const userCredential = await signInWithEmailAndPassword(auth, email, password);
-      const currentUser = userCredential.user;
-      
-      // Load user details
+      const cred = await signInWithEmailAndPassword(auth, email, password);
+      const currentUser = cred.user;
       const userDocRef = doc(db, "users", currentUser.uid);
       const userDoc = await getDoc(userDocRef);
       if (userDoc.exists()) {
         setUserData(userDoc.data());
       } else {
-        // Fallback document if not exists
         const fallbackData = {
           uid: currentUser.uid,
           email: currentUser.email || "",
@@ -161,8 +220,86 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }));
   };
 
+  // ── Update user profile data ─────────────────────────────────────────────
+  const updateUserProfile = async (profileData: any) => {
+    if (!user) throw new Error("No authenticated user found.");
+
+    const userDocRef = doc(db, "users", user.uid);
+    const updatedData = {
+      ...profileData,
+      updatedAt: new Date().toISOString(),
+    };
+
+    // Update Firestore
+    await updateDoc(userDocRef, updatedData);
+
+    // Update Firebase Auth display name if changed
+    if (profileData.fullName && profileData.fullName !== user.displayName) {
+      await updateProfile(user, { displayName: profileData.fullName });
+    }
+
+    // Update Firebase Auth photo URL if changed
+    if (profileData.photoURL !== undefined) {
+      await updateProfile(user, { photoURL: profileData.photoURL });
+    }
+
+    setUserData((prev: any) => ({
+      ...prev,
+      ...updatedData,
+    }));
+  };
+
+  // ── Upload profile photo (compressed Base64 stored in Firestore) ──────────
+  const uploadProfilePhoto = async (file: File): Promise<string> => {
+    if (!user) throw new Error("No authenticated user found.");
+
+    // Compress image to ~200x200 JPEG Base64 (~15-30 KB text)
+    const base64Photo = await compressImage(file, 200, 0.7);
+
+    // Store the Base64 string in Firestore user document
+    const userDocRef = doc(db, "users", user.uid);
+    await updateDoc(userDocRef, {
+      photoURL: base64Photo,
+      updatedAt: new Date().toISOString(),
+    });
+
+    // Update Firebase Auth profile (use empty string — Auth photoURL has a
+    // URL length limit and Base64 strings are too long for it)
+    try {
+      await updateProfile(user, { photoURL: "" });
+    } catch {
+      // Non-critical — Auth profile photo is cosmetic only
+    }
+
+    setUserData((prev: any) => ({
+      ...prev,
+      photoURL: base64Photo,
+    }));
+
+    return base64Photo;
+  };
+
+  // ── Delete account ────────────────────────────────────────────────────────
+  const deleteAccount = async (password: string) => {
+    if (!user || !user.email) throw new Error("No authenticated user found.");
+
+    // Re-authenticate user first (required by Firebase for account deletion)
+    const credential = EmailAuthProvider.credential(user.email, password);
+    await reauthenticateWithCredential(user, credential);
+
+    // Delete user data from Firestore
+    const userDocRef = doc(db, "users", user.uid);
+    await deleteDoc(userDocRef);
+
+    // Delete the Firebase Auth account
+    await deleteUser(user);
+
+    setUser(null);
+    setUserData(null);
+  };
+
   return (
-    <AuthContext.Provider value={{ user, userData, loading, signUp, logIn, logOut, saveOnboarding }}>
+    <AuthContext.Provider value={{ user, userData, loading, signUp, logIn, logOut, saveOnboarding, updateUserProfile, uploadProfilePhoto, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

@@ -2,6 +2,7 @@ import { Link, useRouterState, useNavigate } from "@tanstack/react-router";
 import { Home, Building2, Scale, MessageSquare, Sparkles, Star, Target, Heart, Activity, Bell, Settings, GraduationCap, Crown, ChevronDown } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { useAuth } from "@/hooks/useAuth";
+import { useNotifications } from "@/hooks/useNotifications";
 import { useState } from "react";
 
 const items = [
@@ -14,19 +15,21 @@ const items = [
   { title: "Admission Predictor", url: "/predictor", icon: Target },
   { title: "Saved", url: "/saved", icon: Heart },
   { title: "My Activity", url: "/activity", icon: Activity },
-  { title: "Notifications", url: "/notifications", icon: Bell, count: 3 },
+  { title: "Notifications", url: "/notifications", icon: Bell, dynamicCount: true },
   { title: "Profile & Settings", url: "/profile", icon: Settings },
 ];
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
   const { userData, logOut } = useAuth();
+  const { unreadCount } = useNotifications();
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   const name = userData?.fullName || "Aspirant";
   const role = userData?.grade || "Aspirant";
   const initial = userData?.fullName ? userData.fullName[0].toUpperCase() : "A";
+  const photoURL = userData?.photoURL || null;
 
   const handleLogout = async () => {
     try {
@@ -71,9 +74,9 @@ export function AppSidebar() {
                   {item.badge}
                 </span>
               )}
-              {item.count && (
-                <span className="text-[10px] font-semibold size-5 grid place-items-center rounded-full bg-destructive text-destructive-foreground">
-                  {item.count}
+              {(item as any).dynamicCount && unreadCount > 0 && (
+                <span className="text-[10px] font-semibold size-5 grid place-items-center rounded-full bg-destructive text-destructive-foreground animate-pulse">
+                  {unreadCount > 9 ? "9+" : unreadCount}
                 </span>
               )}
             </Link>
@@ -117,9 +120,13 @@ export function AppSidebar() {
             onClick={() => setMenuOpen(!menuOpen)}
             className="w-full flex items-center gap-3 p-2 rounded-xl hover:bg-sidebar-accent transition"
           >
-            <div className="size-9 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">
-              {initial}
-            </div>
+            {photoURL ? (
+              <img src={photoURL} alt="Profile" className="size-9 rounded-full object-cover border-2 border-primary/20" />
+            ) : (
+              <div className="size-9 rounded-full gradient-brand grid place-items-center text-white text-sm font-semibold">
+                {initial}
+              </div>
+            )}
             <div className="flex-1 text-left min-w-0">
               <div className="text-sm font-semibold truncate">{name}</div>
               <div className="text-xs text-muted-foreground truncate">{role}</div>
