@@ -1,4 +1,4 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link } from "@tanstack/react-router";
 import { ChevronDown, MessageSquare, Filter, Zap, Star, BadgeCheck, Sparkles } from "lucide-react";
 import { seniors } from "@/lib/mock";
 
@@ -68,7 +68,7 @@ function Seniors() {
                     </div>
                     <div className="flex flex-col gap-2">
                       <button className="px-4 py-2 rounded-xl border border-primary text-primary text-sm font-medium hover:bg-accent transition flex items-center justify-center gap-2"><MessageSquare className="size-4" /> Chat Now</button>
-                      <button className="text-xs text-primary font-medium">View Profile</button>
+                      <Link to={`/seniors/${s.id}`} className="text-xs text-primary font-medium text-center hover:underline">View Profile</Link>
                     </div>
                   </div>
                 </div>

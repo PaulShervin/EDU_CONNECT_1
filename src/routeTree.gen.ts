@@ -10,11 +10,13 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as SignupRouteImport } from './routes/signup'
+import { Route as SeniorOnboardingRouteImport } from './routes/senior-onboarding'
 import { Route as OnboardingRouteImport } from './routes/onboarding'
 import { Route as AdminRouteImport } from './routes/admin'
 import { Route as AppRouteImport } from './routes/_app'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as AppSeniorsRouteImport } from './routes/_app.seniors'
+import { Route as AppSeniorDashboardRouteImport } from './routes/_app.senior-dashboard'
 import { Route as AppSavedRouteImport } from './routes/_app.saved'
 import { Route as AppReviewsRouteImport } from './routes/_app.reviews'
 import { Route as AppProfileRouteImport } from './routes/_app.profile'
@@ -25,10 +27,16 @@ import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
 import { Route as AppAiRouteImport } from './routes/_app.ai'
 import { Route as AppActivityRouteImport } from './routes/_app.activity'
+import { Route as AppSeniorsIdRouteImport } from './routes/_app.seniors.$id'
 
 const SignupRoute = SignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SeniorOnboardingRoute = SeniorOnboardingRouteImport.update({
+  id: '/senior-onboarding',
+  path: '/senior-onboarding',
   getParentRoute: () => rootRouteImport,
 } as any)
 const OnboardingRoute = OnboardingRouteImport.update({
@@ -53,6 +61,11 @@ const IndexRoute = IndexRouteImport.update({
 const AppSeniorsRoute = AppSeniorsRouteImport.update({
   id: '/seniors',
   path: '/seniors',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSeniorDashboardRoute = AppSeniorDashboardRouteImport.update({
+  id: '/senior-dashboard',
+  path: '/senior-dashboard',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSavedRoute = AppSavedRouteImport.update({
@@ -105,11 +118,17 @@ const AppActivityRoute = AppActivityRouteImport.update({
   path: '/activity',
   getParentRoute: () => AppRoute,
 } as any)
+const AppSeniorsIdRoute = AppSeniorsIdRouteImport.update({
+  id: '/$id',
+  path: '/$id',
+  getParentRoute: () => AppSeniorsRoute,
+} as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/onboarding': typeof OnboardingRoute
+  '/senior-onboarding': typeof SeniorOnboardingRoute
   '/signup': typeof SignupRoute
   '/activity': typeof AppActivityRoute
   '/ai': typeof AppAiRoute
@@ -121,12 +140,15 @@ export interface FileRoutesByFullPath {
   '/profile': typeof AppProfileRoute
   '/reviews': typeof AppReviewsRoute
   '/saved': typeof AppSavedRoute
-  '/seniors': typeof AppSeniorsRoute
+  '/senior-dashboard': typeof AppSeniorDashboardRoute
+  '/seniors': typeof AppSeniorsRouteWithChildren
+  '/seniors/$id': typeof AppSeniorsIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/admin': typeof AdminRoute
   '/onboarding': typeof OnboardingRoute
+  '/senior-onboarding': typeof SeniorOnboardingRoute
   '/signup': typeof SignupRoute
   '/activity': typeof AppActivityRoute
   '/ai': typeof AppAiRoute
@@ -138,7 +160,9 @@ export interface FileRoutesByTo {
   '/profile': typeof AppProfileRoute
   '/reviews': typeof AppReviewsRoute
   '/saved': typeof AppSavedRoute
-  '/seniors': typeof AppSeniorsRoute
+  '/senior-dashboard': typeof AppSeniorDashboardRoute
+  '/seniors': typeof AppSeniorsRouteWithChildren
+  '/seniors/$id': typeof AppSeniorsIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -146,6 +170,7 @@ export interface FileRoutesById {
   '/_app': typeof AppRouteWithChildren
   '/admin': typeof AdminRoute
   '/onboarding': typeof OnboardingRoute
+  '/senior-onboarding': typeof SeniorOnboardingRoute
   '/signup': typeof SignupRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/ai': typeof AppAiRoute
@@ -157,7 +182,9 @@ export interface FileRoutesById {
   '/_app/profile': typeof AppProfileRoute
   '/_app/reviews': typeof AppReviewsRoute
   '/_app/saved': typeof AppSavedRoute
-  '/_app/seniors': typeof AppSeniorsRoute
+  '/_app/senior-dashboard': typeof AppSeniorDashboardRoute
+  '/_app/seniors': typeof AppSeniorsRouteWithChildren
+  '/_app/seniors/$id': typeof AppSeniorsIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -165,6 +192,7 @@ export interface FileRouteTypes {
     | '/'
     | '/admin'
     | '/onboarding'
+    | '/senior-onboarding'
     | '/signup'
     | '/activity'
     | '/ai'
@@ -176,12 +204,15 @@ export interface FileRouteTypes {
     | '/profile'
     | '/reviews'
     | '/saved'
+    | '/senior-dashboard'
     | '/seniors'
+    | '/seniors/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
     | '/admin'
     | '/onboarding'
+    | '/senior-onboarding'
     | '/signup'
     | '/activity'
     | '/ai'
@@ -193,13 +224,16 @@ export interface FileRouteTypes {
     | '/profile'
     | '/reviews'
     | '/saved'
+    | '/senior-dashboard'
     | '/seniors'
+    | '/seniors/$id'
   id:
     | '__root__'
     | '/'
     | '/_app'
     | '/admin'
     | '/onboarding'
+    | '/senior-onboarding'
     | '/signup'
     | '/_app/activity'
     | '/_app/ai'
@@ -211,7 +245,9 @@ export interface FileRouteTypes {
     | '/_app/profile'
     | '/_app/reviews'
     | '/_app/saved'
+    | '/_app/senior-dashboard'
     | '/_app/seniors'
+    | '/_app/seniors/$id'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -219,6 +255,7 @@ export interface RootRouteChildren {
   AppRoute: typeof AppRouteWithChildren
   AdminRoute: typeof AdminRoute
   OnboardingRoute: typeof OnboardingRoute
+  SeniorOnboardingRoute: typeof SeniorOnboardingRoute
   SignupRoute: typeof SignupRoute
 }
 
@@ -229,6 +266,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof SignupRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/senior-onboarding': {
+      id: '/senior-onboarding'
+      path: '/senior-onboarding'
+      fullPath: '/senior-onboarding'
+      preLoaderRoute: typeof SeniorOnboardingRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/onboarding': {
@@ -264,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: '/seniors'
       fullPath: '/seniors'
       preLoaderRoute: typeof AppSeniorsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/senior-dashboard': {
+      id: '/_app/senior-dashboard'
+      path: '/senior-dashboard'
+      fullPath: '/senior-dashboard'
+      preLoaderRoute: typeof AppSeniorDashboardRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/saved': {
@@ -336,8 +387,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppActivityRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/seniors/$id': {
+      id: '/_app/seniors/$id'
+      path: '/$id'
+      fullPath: '/seniors/$id'
+      preLoaderRoute: typeof AppSeniorsIdRouteImport
+      parentRoute: typeof AppSeniorsRoute
+    }
   }
 }
+
+interface AppSeniorsRouteChildren {
+  AppSeniorsIdRoute: typeof AppSeniorsIdRoute
+}
+
+const AppSeniorsRouteChildren: AppSeniorsRouteChildren = {
+  AppSeniorsIdRoute: AppSeniorsIdRoute,
+}
+
+const AppSeniorsRouteWithChildren = AppSeniorsRoute._addFileChildren(
+  AppSeniorsRouteChildren,
+)
 
 interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
@@ -350,7 +420,8 @@ interface AppRouteChildren {
   AppProfileRoute: typeof AppProfileRoute
   AppReviewsRoute: typeof AppReviewsRoute
   AppSavedRoute: typeof AppSavedRoute
-  AppSeniorsRoute: typeof AppSeniorsRoute
+  AppSeniorDashboardRoute: typeof AppSeniorDashboardRoute
+  AppSeniorsRoute: typeof AppSeniorsRouteWithChildren
 }
 
 const AppRouteChildren: AppRouteChildren = {
@@ -364,7 +435,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppProfileRoute: AppProfileRoute,
   AppReviewsRoute: AppReviewsRoute,
   AppSavedRoute: AppSavedRoute,
-  AppSeniorsRoute: AppSeniorsRoute,
+  AppSeniorDashboardRoute: AppSeniorDashboardRoute,
+  AppSeniorsRoute: AppSeniorsRouteWithChildren,
 }
 
 const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
@@ -374,6 +446,7 @@ const rootRouteChildren: RootRouteChildren = {
   AppRoute: AppRouteWithChildren,
   AdminRoute: AdminRoute,
   OnboardingRoute: OnboardingRoute,
+  SeniorOnboardingRoute: SeniorOnboardingRoute,
   SignupRoute: SignupRoute,
 }
 export const routeTree = rootRouteImport

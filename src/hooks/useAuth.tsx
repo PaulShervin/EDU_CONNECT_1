@@ -57,10 +57,11 @@ interface AuthContextType {
   user: User | null;
   userData: any | null;
   loading: boolean;
-  signUp: (email: string, password: string, fullName: string) => Promise<void>;
+  signUp: (email: string, password: string, fullName: string, role?: "junior" | "senior") => Promise<void>;
   logIn: (email: string, password: string) => Promise<void>;
   logOut: () => Promise<void>;
   saveOnboarding: (data: any) => Promise<void>;
+  saveSeniorOnboarding: (data: any) => Promise<void>;
   updateUserProfile: (data: any) => Promise<void>;
   uploadProfilePhoto: (file: File) => Promise<string>;
   deleteAccount: (password: string) => Promise<void>;
@@ -142,7 +143,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     };
   }, []);
 
-  const signUp = async (email: string, password: string, fullName: string) => {
+  const signUp = async (email: string, password: string, fullName: string, role: "junior" | "senior" = "junior") => {
     setLoading(true);
     try {
       const cred = await createUserWithEmailAndPassword(auth, email, password);
@@ -153,6 +154,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         uid: cred.user.uid,
         email,
         fullName,
+        role,
         onboardingCompleted: false,
         createdAt: new Date().toISOString(),
       };
@@ -213,6 +215,29 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatedAt: new Date().toISOString(),
     };
     
+    await updateDoc(userDocRef, updatedData);
+    setUserData((prev: any) => ({
+      ...prev,
+      ...updatedData,
+    }));
+  };
+
+  const saveSeniorOnboarding = async (seniorData: any) => {
+    if (!user) throw new Error("No authenticated user found.");
+
+    const userDocRef = doc(db, "users", user.uid);
+    const updatedData = {
+      ...seniorData,
+      role: "senior",
+      onboardingCompleted: true,
+      isVerified: false, // admin can verify later
+      rating: 0,
+      reviews: 0,
+      answered: 0,
+      profileViews: 0,
+      updatedAt: new Date().toISOString(),
+    };
+
     await updateDoc(userDocRef, updatedData);
     setUserData((prev: any) => ({
       ...prev,
@@ -299,7 +324,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading, signUp, logIn, logOut, saveOnboarding, updateUserProfile, uploadProfilePhoto, deleteAccount }}>
+    <AuthContext.Provider value={{ user, userData, loading, signUp, logIn, logOut, saveOnboarding, saveSeniorOnboarding, updateUserProfile, uploadProfilePhoto, deleteAccount }}>
       {children}
     </AuthContext.Provider>
   );

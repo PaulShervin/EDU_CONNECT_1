@@ -17,7 +17,18 @@ function AppLayout() {
       if (!user) {
         navigate({ to: "/signup" });
       } else if (userData && !userData.onboardingCompleted) {
-        navigate({ to: "/onboarding" });
+        // Route to correct onboarding based on role
+        if (userData.role === "senior") {
+          navigate({ to: "/senior-onboarding" });
+        } else {
+          navigate({ to: "/onboarding" });
+        }
+      } else if (userData?.onboardingCompleted && userData?.role === "senior") {
+        // Seniors should be on /senior-dashboard, not /dashboard
+        const path = window.location.pathname;
+        if (path === "/dashboard") {
+          navigate({ to: "/senior-dashboard" });
+        }
       }
     }
   }, [user, userData, loading, navigate]);
@@ -49,3 +60,4 @@ function AppLayout() {
     </div>
   );
 }
+
