@@ -4,22 +4,45 @@ import { Bookmark, MessageSquare, Scale, Star, ArrowRight, Heart, Sparkles, Buil
 import { RobotMascot } from "@/components/Mascots";
 import { useColleges } from "@/hooks/useColleges";
 import { useAuth } from "@/hooks/useAuth";
+import { useState, useEffect } from "react";
+import { db } from "@/lib/firebase";
+import { collection, query, where, getDocs } from "firebase/firestore";
+import type { Conversation } from "@/types/chat";
+import { formatDistanceToNow } from "date-fns";
 
 export const Route = createFileRoute("/_app/dashboard")({
   head: () => ({ meta: [{ title: "Dashboard — Edu_Connect" }, { name: "description", content: "Your college journey command center" }] }),
   component: Dashboard,
 });
 
-const stats = [
-  { v: 12, l: "Saved Colleges", sub: "3 new matches today", icon: Bookmark, c: "bg-violet-100 text-violet-600" },
-  { v: 7, l: "Connected Seniors", sub: "2 replied recently", icon: MessageSquare, c: "bg-emerald-100 text-emerald-600" },
-  { v: 4, l: "Comparisons", sub: "Last: VIT vs SRM", icon: Scale, c: "bg-amber-100 text-amber-600" },
-  { v: 28, l: "Reviews Read", sub: "Thanks for exploring!", icon: Star, c: "bg-sky-100 text-sky-600" },
-];
-
 function Dashboard() {
-  const { userData } = useAuth();
+  const { user, userData } = useAuth();
   const { colleges, loading: collegesLoading } = useColleges();
+  const [chats, setChats] = useState<Conversation[]>([]);
+
+  useEffect(() => {
+    if (!user) return;
+    const fetchChats = async () => {
+      try {
+        const q = query(collection(db, "conversations"), where("juniorId", "==", user.uid));
+        const snapshot = await getDocs(q);
+        const fetched = snapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() } as Conversation))
+          .sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+        setChats(fetched);
+      } catch (err) {
+        console.error("Failed to fetch chats:", err);
+      }
+    };
+    fetchChats();
+  }, [user]);
+
+  const stats = [
+    { v: 12, l: "Saved Colleges", sub: "3 new matches today", icon: Bookmark, c: "bg-violet-100 text-violet-600" },
+    { v: chats.length, l: "Connected Seniors", sub: "Pending & Active chats", icon: MessageSquare, c: "bg-emerald-100 text-emerald-600" },
+    { v: 4, l: "Comparisons", sub: "Last: VIT vs SRM", icon: Scale, c: "bg-amber-100 text-amber-600" },
+    { v: 28, l: "Reviews Read", sub: "Thanks for exploring!", icon: Star, c: "bg-sky-100 text-sky-600" },
+  ];
 
   return (
     <div className="space-y-6">
@@ -118,22 +141,36 @@ function Dashboard() {
 
           <section className="bg-card rounded-2xl p-6 border border-border shadow-soft">
             <div className="flex items-center justify-between mb-3">
-              <h3 className="font-semibold">Your Activity</h3>
-              <Link to="/activity" className="text-xs text-primary font-medium">View All</Link>
+              <h3 className="font-semibold">Your Chat Requests</h3>
+              <Link to="/seniors" className="text-xs text-primary font-medium">Find Seniors</Link>
             </div>
-            <ul className="space-y-3 text-sm">
-              {[
-                { icon: Heart, c: "text-rose-500", t: "Saved PSG College of Technology", time: "2h ago" },
-                { icon: Scale, c: "text-amber-500", t: "Compared 3 colleges", time: "Yesterday" },
-                { icon: MessageSquare, c: "text-emerald-500", t: "Asked about CSE placements", time: "2 days ago" },
-              ].map((a,i)=>(
-                <li key={i} className="flex items-center gap-3">
-                  <div className="size-8 rounded-lg bg-muted grid place-items-center"><a.icon className={`size-4 ${a.c}`} /></div>
-                  <div className="flex-1 truncate">{a.t}</div>
-                  <span className="text-xs text-muted-foreground">{a.time}</span>
-                </li>
-              ))}
-            </ul>
+            
+            {chats.length === 0 ? (
+              <div className="text-center py-6 text-muted-foreground text-sm">
+                <MessageSquare className="size-8 mx-auto mb-2 opacity-30" />
+                <p>No chat requests yet.</p>
+              </div>
+            ) : (
+              <ul className="space-y-3 text-sm">
+                {chats.slice(0, 5).map(chat => (
+                  <li key={chat.id} className="flex items-center gap-3">
+                    <div className="size-8 rounded-lg gradient-brand text-white grid place-items-center font-bold text-xs shrink-0">
+                      {chat.seniorName?.[0]?.toUpperCase() || "S"}
+                    </div>
+                    <div className="flex-1 min-w-0">
+                      <div className="truncate font-medium">{chat.seniorName}</div>
+                      <div className="text-xs text-muted-foreground flex items-center gap-2">
+                        <span className={`inline-block size-1.5 rounded-full ${chat.status === "pending" ? "bg-amber-500" : chat.status === "accepted" ? "bg-emerald-500" : "bg-destructive"}`} />
+                        {chat.status === "pending" ? "Pending Approval" : chat.status === "accepted" ? "Active Chat" : "Blocked"}
+                      </div>
+                    </div>
+                    <span className="text-xs text-muted-foreground shrink-0">
+                      {chat.createdAt ? formatDistanceToNow(new Date(chat.createdAt as string), { addSuffix: true }) : "recently"}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
           </section>
 
           <section className="bg-card rounded-2xl p-6 border border-border shadow-soft">

@@ -7,9 +7,13 @@ import {
   Calendar, Trophy,
 } from "lucide-react";
 import { useAuth } from "@/hooks/useAuth";
-import { seniors } from "@/lib/mock";
-import { useState } from "react";
+import { fetchSeniorProfile, ensureSeniorProfileSynced } from "@/hooks/useSeniors";
+import type { SeniorProfile } from "@/types/senior";
+import type { Conversation } from "@/types/chat";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { db } from "@/lib/firebase";
+import { collection, query, where, orderBy, getDocs } from "firebase/firestore";
 
 export const Route = createFileRoute("/_app/senior-dashboard")({
   head: () => ({
@@ -95,36 +99,79 @@ function WeekChart() {
   );
 }
 
-export default function SeniorDashboard() {
-  const { userData } = useAuth();
-  const mockSenior = seniors[0];
+function SeniorDashboard() {
+  const { user, userData } = useAuth();
+  const [seniorProfile, setSeniorProfile] = useState<SeniorProfile | null>(null);
+  const [profileLoading, setProfileLoading] = useState(true);
   const [copiedLink, setCopiedLink] = useState(false);
-  const [activeRequest, setActiveRequest] = useState<number | null>(null);
+  const [pendingRequests, setPendingRequests] = useState<Conversation[]>([]);
 
-  const name = userData?.fullName || mockSenior.name;
-  const college = userData?.college || mockSenior.college;
-  const branch = userData?.branch || mockSenior.branch;
-  const year = userData?.year || mockSenior.year;
+  // Fetch the real senior profile from Firestore
+  useEffect(() => {
+    if (!user?.uid) return;
+    let cancelled = false;
+    (async () => {
+      setProfileLoading(true);
+      // Ensure backward-compat: sync old users who only have users/{uid}
+      await ensureSeniorProfileSynced(user.uid);
+      const profile = await fetchSeniorProfile(user.uid);
+      
+      // Fetch pending requests
+      const reqsQuery = query(
+        collection(db, "conversations"),
+        where("seniorId", "==", user.uid),
+        where("status", "==", "pending")
+      );
+      const reqsSnapshot = await getDocs(reqsQuery);
+      
+      if (!cancelled) {
+        setSeniorProfile(profile);
+        const sortedReqs = reqsSnapshot.docs
+          .map(doc => ({ id: doc.id, ...doc.data() } as Conversation))
+          .sort((a, b) => new Date(b.createdAt as string).getTime() - new Date(a.createdAt as string).getTime());
+          
+        setPendingRequests(sortedReqs);
+        setProfileLoading(false);
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [user?.uid]);
+
+  // Build display values — prefer Firestore senior profile, fall back to userData
+  const name = seniorProfile?.fullName || userData?.fullName || "Senior";
+  const college = seniorProfile?.college || userData?.college || "Your College";
+  const branch = seniorProfile?.branch || userData?.branch || "";
+  const year = seniorProfile?.year || userData?.year || "";
   const initial = name[0]?.toUpperCase() || "S";
+  const photoURL = seniorProfile?.photoURL || userData?.photoURL || null;
+
+  const answered = seniorProfile?.answered ?? 0;
+  const rating = seniorProfile?.rating ?? 0;
+  const reviews = seniorProfile?.reviews ?? 0;
+  const profileViews = seniorProfile?.profileViews ?? 0;
+  const responseTime = seniorProfile?.responseTime || userData?.responseTime || "—";
+  const topics = seniorProfile?.topics ?? userData?.topics ?? [];
+  const isVerified = seniorProfile?.isVerified ?? false;
 
   const stats = [
-    { v: mockSenior.chatRequests.length, l: "Pending Requests", icon: MessageSquare, c: "bg-violet-100 text-violet-600", dark: "from-violet-500", trend: "+2 today" },
-    { v: mockSenior.answered, l: "Total Answered", icon: CheckCircle2, c: "bg-emerald-100 text-emerald-600", dark: "from-emerald-500", trend: "All time" },
-    { v: mockSenior.rating, l: "Avg Rating", icon: Star, c: "bg-amber-100 text-amber-600", dark: "from-amber-400", trend: `${mockSenior.reviews} reviews` },
-    { v: mockSenior.profileViews, l: "Profile Views", icon: Eye, c: "bg-sky-100 text-sky-600", dark: "from-sky-500", trend: "This week" },
+    { v: pendingRequests.length, l: "Pending Requests", icon: MessageSquare, c: "bg-violet-100 text-violet-600", trend: pendingRequests.length > 0 ? "Action needed" : "All caught up" },
+    { v: answered, l: "Total Answered", icon: CheckCircle2, c: "bg-emerald-100 text-emerald-600", trend: "All time" },
+    { v: rating, l: "Avg Rating", icon: Star, c: "bg-amber-100 text-amber-600", trend: `${reviews} reviews` },
+    { v: profileViews, l: "Profile Views", icon: Eye, c: "bg-sky-100 text-sky-600", trend: "Total" },
   ];
 
   const profileItems = [
-    { label: "College Verified", done: true },
-    { label: "Bio Written", done: !!(userData?.bio) },
-    { label: "Topics Set", done: (userData?.topics?.length ?? mockSenior.topics.length) > 0 },
-    { label: "Profile Photo Added", done: !!(userData?.photoURL) },
-    { label: "First Response Sent", done: mockSenior.answered > 0 },
+    { label: "Onboarding Completed", done: !!(seniorProfile?.onboardingCompleted || userData?.onboardingCompleted) },
+    { label: "Bio Written", done: !!(seniorProfile?.bio || userData?.bio) },
+    { label: "Topics Set", done: topics.length > 0 },
+    { label: "Profile Photo Added", done: !!(photoURL) },
+    { label: "First Response Sent", done: answered > 0 },
   ];
   const strength = Math.round((profileItems.filter((i) => i.done).length / profileItems.length) * 100);
 
   const handleCopyLink = () => {
-    navigator.clipboard.writeText(`https://educonnect.app/seniors/1`);
+    if (!user?.uid) return;
+    navigator.clipboard.writeText(`${window.location.origin}/seniors/${user.uid}`);
     setCopiedLink(true);
     toast.success("Profile link copied! 🔗");
     setTimeout(() => setCopiedLink(false), 2000);
@@ -164,7 +211,7 @@ export default function SeniorDashboard() {
                     <BadgeCheck className="size-3.5" /> Verified Senior
                   </span>
                   <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-amber-400/30 text-white text-xs font-semibold border border-white/20">
-                    <Flame className="size-3.5" /> {mockSenior.answered} helped
+                    <Flame className="size-3.5" /> {answered > 0 ? `${answered} helped` : "New mentor"}
                   </span>
                 </div>
               </div>
@@ -189,10 +236,10 @@ export default function SeniorDashboard() {
           {/* Quick mini stats inside banner */}
           <div className="mt-6 grid grid-cols-4 gap-3">
             {[
-              { label: "Rating", value: mockSenior.rating, icon: "⭐" },
-              { label: "Answered", value: mockSenior.answered, icon: "✅" },
-              { label: "Response", value: mockSenior.response, icon: "⚡" },
-              { label: "Views", value: `${mockSenior.profileViews}+`, icon: "👀" },
+              { label: "Rating", value: rating > 0 ? rating.toFixed(1) : "New", icon: "⭐" },
+              { label: "Answered", value: answered, icon: "✅" },
+              { label: "Response", value: responseTime, icon: "⚡" },
+              { label: "Views", value: `${profileViews}+`, icon: "👀" },
             ].map((s) => (
               <div key={s.label} className="rounded-2xl bg-white/10 backdrop-blur-sm border border-white/20 px-3 py-2.5 text-center text-white">
                 <div className="text-base">{s.icon}</div>
@@ -240,125 +287,56 @@ export default function SeniorDashboard() {
             <div className="flex items-center justify-between mb-5">
               <div className="flex items-center gap-2">
                 <h2 className="font-semibold text-lg">Pending Requests</h2>
-                {mockSenior.chatRequests.filter((r) => !r.read).length > 0 && (
-                  <motion.span
-                    initial={{ scale: 0 }}
-                    animate={{ scale: 1 }}
-                    className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-destructive text-destructive-foreground"
-                  >
-                    {mockSenior.chatRequests.filter((r) => !r.read).length} new
-                  </motion.span>
+                {pendingRequests.length > 0 && (
+                  <span className="text-[10px] font-medium px-2 py-0.5 rounded-full bg-destructive/10 text-destructive">
+                    {pendingRequests.length} New
+                  </span>
                 )}
               </div>
-              <button className="text-sm text-primary font-medium hover:underline">View All</button>
+              <Link to="/chat" className="text-sm text-primary font-medium hover:underline">
+                View All
+              </Link>
             </div>
-
-            {mockSenior.chatRequests.length === 0 ? (
-              <div className="text-center py-10 text-muted-foreground text-sm">
-                <MessageSquare className="size-10 mx-auto mb-3 opacity-20" />
-                No pending requests. Check back soon!
+            
+            {pendingRequests.length === 0 ? (
+              <div className="text-center py-10 text-muted-foreground text-sm bg-accent/30 rounded-xl border border-dashed border-border">
+                <MessageSquare className="size-8 mx-auto mb-3 opacity-30" />
+                <p>No pending requests right now.</p>
               </div>
             ) : (
               <div className="space-y-3">
-                {mockSenior.chatRequests.map((req, i) => (
-                  <motion.div
-                    key={req.id}
-                    initial={{ opacity: 0, x: -10 }}
-                    animate={{ opacity: 1, x: 0 }}
-                    transition={{ delay: i * 0.07 }}
-                    onClick={() => setActiveRequest(activeRequest === req.id ? null : req.id)}
-                    className={`rounded-2xl border transition cursor-pointer ${
-                      !req.read ? "border-primary/20 bg-primary/3" : "border-border bg-background"
-                    } ${activeRequest === req.id ? "shadow-md" : "hover:border-primary/20"}`}
-                  >
-                    <div className="flex items-start gap-4 p-4">
-                      <div className="size-10 rounded-full gradient-brand grid place-items-center text-white font-semibold shrink-0 shadow-glow">
-                        {req.avatar}
+                {pendingRequests.slice(0, 3).map(req => (
+                  <div key={req.id} className="flex items-center gap-3 p-3 rounded-xl border border-border bg-background">
+                    {req.juniorPhotoURL ? (
+                      <img src={req.juniorPhotoURL} alt={req.juniorName} className="size-10 rounded-full object-cover" />
+                    ) : (
+                      <div className="size-10 rounded-full gradient-brand text-white grid place-items-center font-bold text-xs shadow-sm shrink-0">
+                        {req.juniorName?.[0]?.toUpperCase() || "A"}
                       </div>
-                      <div className="flex-1 min-w-0">
-                        <div className="flex items-center gap-2">
-                          <div className="font-semibold text-sm">{req.name}</div>
-                          {!req.read && <span className="size-2 rounded-full bg-primary block animate-pulse" />}
-                          <span className="text-xs text-muted-foreground ml-auto">{req.time}</span>
-                        </div>
-                        <div className="text-sm text-muted-foreground mt-1 truncate">"{req.question}"</div>
-                      </div>
-                      <button
-                        onClick={(e) => { e.stopPropagation(); toast.success("Chat opened! (Coming soon)"); }}
-                        className="shrink-0 flex items-center gap-1.5 px-3 py-2 rounded-xl gradient-brand text-white text-xs font-semibold shadow-glow hover:opacity-90 transition"
-                      >
-                        Reply <ArrowRight className="size-3" />
-                      </button>
+                    )}
+                    <div className="flex-1 min-w-0">
+                      <div className="font-semibold text-sm truncate">{req.juniorName}</div>
+                      <div className="text-xs text-muted-foreground truncate">"{req.firstMessage}"</div>
                     </div>
-                    {/* Expanded reply area */}
-                    <AnimatePresence>
-                      {activeRequest === req.id && (
-                        <motion.div
-                          initial={{ height: 0, opacity: 0 }}
-                          animate={{ height: "auto", opacity: 1 }}
-                          exit={{ height: 0, opacity: 0 }}
-                          className="overflow-hidden"
-                        >
-                          <div className="px-4 pb-4 pt-0 border-t border-border mt-0">
-                            <div className="text-xs font-semibold text-muted-foreground mb-2 mt-3">Full question:</div>
-                            <p className="text-sm bg-muted/50 rounded-xl p-3">"{req.question}"</p>
-                            <div className="flex gap-2 mt-3">
-                              <button
-                                onClick={() => toast.success("Chat feature coming soon!")}
-                                className="flex-1 py-2.5 rounded-xl gradient-brand text-white text-xs font-semibold shadow-glow flex items-center justify-center gap-2"
-                              >
-                                <MessageSquare className="size-3.5" /> Open Chat
-                              </button>
-                              <button className="px-4 py-2.5 rounded-xl border border-border text-xs font-medium hover:bg-accent transition">
-                                Ignore
-                              </button>
-                            </div>
-                          </div>
-                        </motion.div>
-                      )}
-                    </AnimatePresence>
-                  </motion.div>
+                    <Link to="/chat" className="px-3 py-1.5 rounded-lg gradient-brand text-white text-xs font-semibold shadow-glow hover:opacity-95 transition">
+                      Review
+                    </Link>
+                  </div>
                 ))}
               </div>
             )}
           </section>
 
-          {/* Recent Chats */}
+          {/* Recent Chats — Phase 1: empty state */}
           <section className="bg-card rounded-2xl p-6 border border-border shadow-soft">
             <div className="flex items-center justify-between mb-4">
               <h2 className="font-semibold text-lg">Recent Chats</h2>
               <button className="text-sm text-primary font-medium hover:underline">All Chats</button>
             </div>
-            {mockSenior.recentChats.length === 0 ? (
-              <div className="text-center py-8 text-muted-foreground text-sm">
-                <Users className="size-10 mx-auto mb-3 opacity-20" />
-                No recent chats yet.
-              </div>
-            ) : (
-              <div className="divide-y divide-border">
-                {mockSenior.recentChats.map((chat, i) => (
-                  <motion.div
-                    key={chat.id}
-                    initial={{ opacity: 0 }}
-                    animate={{ opacity: 1 }}
-                    transition={{ delay: i * 0.08 }}
-                    className="flex items-center gap-3 py-3 hover:bg-accent/40 rounded-xl px-2 -mx-2 transition cursor-pointer group"
-                  >
-                    <div className="size-10 rounded-full bg-gradient-to-br from-violet-400 to-sky-400 grid place-items-center font-semibold text-white shrink-0">
-                      {chat.avatar}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="font-medium text-sm">{chat.name}</div>
-                      <div className="text-xs text-muted-foreground truncate">{chat.last}</div>
-                    </div>
-                    <div className="flex items-center gap-2">
-                      <span className="text-[11px] text-muted-foreground">{chat.time}</span>
-                      <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition" />
-                    </div>
-                  </motion.div>
-                ))}
-              </div>
-            )}
+            <div className="text-center py-8 text-muted-foreground text-sm">
+              <Users className="size-10 mx-auto mb-3 opacity-20" />
+              <p>Your chat history will show here. Real-time chat coming in Phase 2 🚀</p>
+            </div>
           </section>
 
           {/* Quick Actions */}
@@ -369,7 +347,7 @@ export default function SeniorDashboard() {
                 { t: "Edit Profile", d: "Update your info", icon: Edit3, c: "bg-violet-100 text-violet-600", to: "/profile" },
                 { t: "Set Availability", d: "Update your hours", icon: Settings2, c: "bg-emerald-100 text-emerald-600", to: "/profile" },
                 { t: "Notifications", d: "See your alerts", icon: Bell, c: "bg-amber-100 text-amber-600", to: "/notifications" },
-                { t: "View My Profile", d: "See junior's view", icon: Eye, c: "bg-sky-100 text-sky-600", to: "/seniors/1" },
+                { t: "View My Profile", d: "See junior's view", icon: Eye, c: "bg-sky-100 text-sky-600", to: user?.uid ? `/seniors/${user.uid}` : "/senior-dashboard" },
               ].map((a) => (
                 <Link
                   key={a.t}
@@ -437,10 +415,12 @@ export default function SeniorDashboard() {
             <div className="relative flex items-start gap-3">
               <Award className="size-6 shrink-0 text-amber-300" />
               <div>
-                <div className="font-semibold text-sm text-white">You've helped {mockSenior.answered}+ juniors! 🎉</div>
+                <div className="font-semibold text-sm text-white">
+                {answered > 0 ? `You've helped ${answered}+ juniors! 🎉` : "Welcome, mentor! 🎓"}
+              </div>
                 <div className="text-xs text-white/80 mt-1">Every answer changes a student's path.</div>
                 <button
-                  onClick={() => { navigator.clipboard.writeText("https://educonnect.app/seniors/1"); toast.success("Share link copied!"); }}
+                  onClick={() => { if (user?.uid) { navigator.clipboard.writeText(`${window.location.origin}/seniors/${user.uid}`); toast.success("Share link copied!"); } }}
                   className="mt-3 bg-white/20 border border-white/30 text-white px-3 py-1.5 rounded-lg text-xs font-medium hover:bg-white/30 transition flex items-center gap-1.5"
                 >
                   <Share2 className="size-3" /> Share Achievement
@@ -458,15 +438,15 @@ export default function SeniorDashboard() {
             <div className="space-y-2.5 text-sm">
               <div className="flex items-center gap-2.5">
                 <Clock className="size-4 text-muted-foreground" />
-                <span>{userData?.availableHours ?? mockSenior.availableHours}</span>
+                <span>{seniorProfile?.availableHours || userData?.availableHours || "Not set"}</span>
               </div>
               <div className="flex items-center gap-2.5">
                 <Zap className="size-4 text-amber-500" />
-                <span>Responds in <strong>{mockSenior.response}</strong></span>
+                <span>Responds in <strong>{responseTime}</strong></span>
               </div>
               <div className="flex items-center gap-2.5">
                 <MessageSquare className="size-4 text-muted-foreground" />
-                <span>Max <strong>{userData?.maxQueriesPerWeek ?? mockSenior.maxQueriesPerWeek}</strong>/week</span>
+                <span>Max <strong>{seniorProfile?.maxQueriesPerWeek || userData?.maxQueriesPerWeek || "—"}</strong>/week</span>
               </div>
             </div>
             <div className="mt-3 flex items-center gap-2 text-xs text-emerald-600 font-medium">
@@ -481,9 +461,13 @@ export default function SeniorDashboard() {
               <Link to="/profile" className="text-xs text-primary font-medium">Edit</Link>
             </div>
             <div className="flex flex-wrap gap-1.5">
-              {(userData?.topics ?? mockSenior.topics).map((t: string) => (
-                <span key={t} className="px-2.5 py-1 rounded-lg bg-accent text-primary text-xs font-medium">{t}</span>
-              ))}
+              {topics.length > 0 ? (
+                topics.map((t: string) => (
+                  <span key={t} className="px-2.5 py-1 rounded-lg bg-accent text-primary text-xs font-medium">{t}</span>
+                ))
+              ) : (
+                <p className="text-sm text-muted-foreground">No topics set yet. <Link to="/profile" className="text-primary font-medium">Edit profile →</Link></p>
+              )}
             </div>
           </section>
         </div>

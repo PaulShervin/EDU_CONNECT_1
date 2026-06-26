@@ -14,6 +14,7 @@ const juniorItems = [
   { title: "Explore Colleges", url: "/explore", icon: Building2 },
   { title: "Compare Colleges", url: "/compare", icon: Scale },
   { title: "Talk to Seniors", url: "/seniors", icon: MessageSquare },
+  { title: "Chats", url: "/chat", icon: MessageSquare },
   { title: "AI Assistant", url: "/ai", icon: Sparkles, badge: "New" },
   { title: "Reviews", url: "/reviews", icon: Star },
   { title: "Admission Predictor", url: "/predictor", icon: Target },
@@ -23,25 +24,32 @@ const juniorItems = [
   { title: "Profile & Settings", url: "/profile", icon: Settings },
 ];
 
-const seniorItems = [
-  { title: "Senior Dashboard", url: "/senior-dashboard", icon: LayoutDashboard },
-  { title: "Chat Requests", url: "/seniors", icon: MessageSquare, dynamicCount: false },
-  { title: "My Public Profile", url: "/seniors/1", icon: BadgeCheck },
-  { title: "AI Assistant", url: "/ai", icon: Sparkles, badge: "New" },
-  { title: "Reviews", url: "/reviews", icon: Star },
-  { title: "Connected Juniors", url: "/activity", icon: Users },
-  { title: "Notifications", url: "/notifications", icon: Bell, dynamicCount: true },
-  { title: "Profile & Settings", url: "/profile", icon: Settings },
-];
+function SeniorNav({ uid }: { uid: string }) {
+  const seniorItems = [
+    { title: "Senior Dashboard", url: "/senior-dashboard", icon: LayoutDashboard },
+    { title: "Chats", url: "/chat", icon: MessageSquare, dynamicCount: false },
+    { title: "My Public Profile", url: `/seniors/${uid}`, icon: BadgeCheck },
+    { title: "AI Assistant", url: "/ai", icon: Sparkles, badge: "New" },
+    { title: "Reviews", url: "/reviews", icon: Star },
+    { title: "Connected Juniors", url: "/activity", icon: Users },
+    { title: "Notifications", url: "/notifications", icon: Bell, dynamicCount: true },
+    { title: "Profile & Settings", url: "/profile", icon: Settings },
+  ];
+  return seniorItems;
+}
 
 export function AppSidebar() {
   const pathname = useRouterState({ select: (r) => r.location.pathname });
-  const { userData, logOut } = useAuth();
+  const { user, userData, logOut } = useAuth();
   const { unreadCount } = useNotifications();
   const [menuOpen, setMenuOpen] = useState(false);
   const navigate = useNavigate();
 
   const isSenior = userData?.role === "senior";
+  // Build senior items with real UID so "My Public Profile" points to correct URL
+  const seniorItems = isSenior && user
+    ? SeniorNav({ uid: user.uid })
+    : [];
   const items = isSenior ? seniorItems : juniorItems;
 
   const name = userData?.fullName || "Aspirant";

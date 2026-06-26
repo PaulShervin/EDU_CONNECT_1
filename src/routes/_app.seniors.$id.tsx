@@ -4,68 +4,91 @@ import {
   BadgeCheck, Star, MessageSquare, Zap, ArrowLeft, Clock,
   MapPin, Users, ThumbsUp, Share2, BookOpen, Award, X,
   Send, ChevronRight, CheckCircle2, Flame, Heart, Eye,
+  Loader2, AlertCircle,
 } from "lucide-react";
-import { seniors, seniorReviews } from "@/lib/mock";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "sonner";
+import { doc, updateDoc, increment as firestoreIncrement } from "firebase/firestore";
+import { db } from "@/lib/firebase";
+import { fetchSeniorProfile, ensureSeniorProfileSynced } from "@/hooks/useSeniors";
+import { useAuth } from "@/hooks/useAuth";
+import type { SeniorProfile } from "@/types/senior";
+import { FirstMessageModal } from "@/components/FirstMessageModal";
 
 export const Route = createFileRoute("/_app/seniors/$id")({
-  head: ({ params }) => {
-    const s = seniors.find((x) => x.id === Number(params.id));
-    return {
-      meta: [
-        { title: s ? `${s.name} — Edu_Connect` : "Senior Profile — Edu_Connect" },
-        { name: "description", content: s ? `Chat with ${s.name} from ${s.college}.` : "Connect with a verified college senior." },
-      ],
-    };
-  },
-  component: SeniorProfile,
+  head: ({ params }) => ({
+    meta: [
+      { title: "Senior Profile — Edu_Connect" },
+      { name: "description", content: `Connect with a verified college senior on Edu_Connect.` },
+    ],
+  }),
+  component: SeniorProfilePage,
 });
 
 type Tab = "about" | "reviews" | "topics";
 
-function SeniorProfile() {
+// ── Helpers ────────────────────────────────────────────────────────────────
+function avg(n: number, total: number) {
+  return total > 0 ? (n / total).toFixed(1) : "—";
+}
+
+function SeniorProfilePage() {
   const { id } = Route.useParams();
-  const senior = seniors.find((s) => s.id === Number(id));
-  const reviews = seniorReviews[Number(id)] ?? [];
+  const { user } = useAuth();
+
+  const [senior, setSenior] = useState<SeniorProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [notFound, setNotFound] = useState(false);
 
   const [activeTab, setActiveTab] = useState<Tab>("about");
   const [chatOpen, setChatOpen] = useState(false);
   const [reviewOpen, setReviewOpen] = useState(false);
   const [liked, setLiked] = useState(false);
-  const [chatMsg, setChatMsg] = useState("");
   const [reviewText, setReviewText] = useState("");
   const [reviewRating, setReviewRating] = useState(5);
   const [hoverStar, setHoverStar] = useState(0);
 
-  if (!senior) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4">
-        <div className="size-16 rounded-2xl bg-muted grid place-items-center text-4xl">🔍</div>
-        <h2 className="text-xl font-bold">Senior not found</h2>
-        <p className="text-muted-foreground text-sm">This profile doesn't exist or has been removed.</p>
-        <Link to="/seniors" className="px-5 py-2.5 rounded-xl gradient-brand text-white text-sm font-medium shadow-glow">
-          Back to Seniors
-        </Link>
-      </div>
-    );
-  }
+  // Fetch from Firestore
+  useEffect(() => {
+    let cancelled = false;
+    setLoading(true);
+    setNotFound(false);
 
-  const avgRating = reviews.length > 0
-    ? (reviews.reduce((s, r) => s + r.rating, 0) / reviews.length).toFixed(1)
-    : senior.rating;
+    (async () => {
+      // Try to ensure profile exists if senior hasn't synced yet
+      await ensureSeniorProfileSynced(id);
+      const profile = await fetchSeniorProfile(id);
+      if (cancelled) return;
+      if (!profile) {
+        setNotFound(true);
+      } else {
+        setSenior(profile);
 
-  const tabs: { key: Tab; label: string; icon: any }[] = [
-    { key: "about", label: "About", icon: BookOpen },
-    { key: "topics", label: `Topics (${senior.topics.length})`, icon: ThumbsUp },
-    { key: "reviews", label: `Reviews (${reviews.length})`, icon: Star },
-  ];
+        // Increment profile views (don't count own views)
+        if (user?.uid && user.uid !== id) {
+          try {
+            await updateDoc(doc(db, "seniorProfiles", id), {
+              profileViews: firestoreIncrement(1),
+            });
+          } catch { /* non-critical */ }
+        }
+      }
+      setLoading(false);
+    })();
 
-  const handleSendChat = () => {
-    if (!chatMsg.trim()) return;
-    toast.success("Message sent! Rohit will reply soon 📨");
-    setChatMsg("");
-    setChatOpen(false);
+    return () => { cancelled = true; };
+  }, [id, user?.uid]);
+
+  const handleChatClick = () => {
+    if (user?.uid === senior?.uid) {
+      toast.error("You cannot chat with yourself! 😅");
+      return;
+    }
+    if (user?.role === "senior") {
+      toast.error("Seniors cannot initiate chats with other seniors.");
+      return;
+    }
+    setChatOpen(true);
   };
 
   const handleSubmitReview = () => {
@@ -75,12 +98,55 @@ function SeniorProfile() {
     setReviewOpen(false);
   };
 
+  // ── Loading ──
+  if (loading) {
+    return (
+      <div className="flex items-center justify-center min-h-[60vh]">
+        <div className="flex flex-col items-center gap-3">
+          <Loader2 className="size-8 animate-spin text-primary" />
+          <p className="text-sm text-muted-foreground animate-pulse">Loading profile…</p>
+        </div>
+      </div>
+    );
+  }
+
+  // ── Not found ──
+  if (notFound || !senior) {
+    return (
+      <div className="flex flex-col items-center justify-center min-h-[60vh] gap-4 text-center">
+        <div className="size-20 rounded-3xl bg-muted grid place-items-center text-4xl">😕</div>
+        <h2 className="text-2xl font-bold">Senior profile not found</h2>
+        <p className="text-muted-foreground text-sm max-w-sm">
+          This mentor may have removed their profile or has not completed senior onboarding.
+        </p>
+        <Link
+          to="/seniors"
+          className="px-5 py-2.5 rounded-xl gradient-brand text-white text-sm font-medium shadow-glow"
+        >
+          ← Back to Seniors
+        </Link>
+      </div>
+    );
+  }
+
+  const initial = senior.fullName?.[0]?.toUpperCase() ?? "S";
+  const avgRating = senior.rating > 0 ? senior.rating.toFixed(1) : null;
+
+  const tabs: { key: Tab; label: string; icon: any }[] = [
+    { key: "about", label: "About", icon: BookOpen },
+    { key: "topics", label: `Topics (${senior.topics?.length ?? 0})`, icon: ThumbsUp },
+    { key: "reviews", label: `Reviews (${senior.reviews ?? 0})`, icon: Star },
+  ];
+
   return (
     <>
       <div className="space-y-6">
         {/* Back */}
         <div className="flex items-center justify-between">
-          <Link to="/seniors" className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition">
+          <Link
+            to="/seniors"
+            className="inline-flex items-center gap-2 text-sm text-muted-foreground hover:text-foreground transition"
+          >
             <ArrowLeft className="size-4" /> Back to Seniors
           </Link>
           <div className="flex items-center gap-2">
@@ -119,17 +185,34 @@ function SeniorProfile() {
                 {/* Avatar row */}
                 <div className="flex items-end justify-between -mt-10 mb-4">
                   <div className="relative">
-                    <div className="size-20 rounded-2xl grid place-items-center text-white font-bold text-2xl border-4 border-card shadow-glow" style={{ background: "linear-gradient(135deg, #6D4AFF, #0EA5E9)" }}>
-                      {senior.name[0]}
-                    </div>
-                    <span className={`absolute -bottom-1 -right-1 size-5 rounded-full border-2 border-card ${senior.status === "Online" ? "bg-emerald-500" : "bg-amber-400"}`} />
+                    {senior.photoURL ? (
+                      <img
+                        src={senior.photoURL}
+                        alt={senior.fullName}
+                        className="size-20 rounded-2xl object-cover border-4 border-card shadow-glow"
+                      />
+                    ) : (
+                      <div
+                        className="size-20 rounded-2xl grid place-items-center text-white font-bold text-2xl border-4 border-card shadow-glow"
+                        style={{ background: "linear-gradient(135deg, #6D4AFF, #0EA5E9)" }}
+                      >
+                        {initial}
+                      </div>
+                    )}
+                    {senior.isVerified && (
+                      <span className="absolute -bottom-1 -right-1 size-6 rounded-full bg-emerald-500 border-2 border-card grid place-items-center">
+                        <BadgeCheck className="size-3.5 text-white" />
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center gap-2 pb-1">
-                    <span className={`px-3 py-1.5 rounded-full text-xs font-semibold ${senior.status === "Online" ? "bg-emerald-100 text-emerald-700" : "bg-amber-100 text-amber-700"}`}>
-                      ● {senior.status}
-                    </span>
+                    {senior.isVerified && (
+                      <span className="px-3 py-1.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-700">
+                        ✓ Verified Student
+                      </span>
+                    )}
                     <span className="px-2 py-1 rounded-full text-[10px] font-semibold bg-primary/10 text-primary">
-                      🔥 Top Mentor
+                      🔥 Mentor
                     </span>
                   </div>
                 </div>
@@ -137,33 +220,32 @@ function SeniorProfile() {
                 {/* Name & info */}
                 <div className="space-y-2">
                   <div className="flex items-center gap-2 flex-wrap">
-                    <h1 className="text-2xl font-bold">{senior.name}</h1>
+                    <h1 className="text-2xl font-bold">{senior.fullName}</h1>
                     <BadgeCheck className="size-5 text-primary" />
-                    <span className="text-xs font-semibold px-2 py-0.5 rounded-full bg-emerald-100 text-emerald-700">✓ Verified Student</span>
                   </div>
                   <div className="flex items-center gap-2 text-sm text-muted-foreground flex-wrap">
                     <MapPin className="size-3.5" />
-                    <span>{senior.college}</span>
-                    <span>·</span>
-                    <span className="font-medium text-foreground">{senior.branch}</span>
-                    <span>·</span>
-                    <span>{senior.year}</span>
+                    <span>{senior.college || "College not specified"}</span>
+                    {senior.branch && <><span>·</span><span className="font-medium text-foreground">{senior.branch}</span></>}
+                    {senior.year && <><span>·</span><span>{senior.year}</span></>}
                   </div>
                   <div className="flex items-center gap-2 text-xs text-muted-foreground flex-wrap">
-                    <span className="px-2 py-1 rounded-lg bg-muted">{senior.hostel}</span>
-                    <span className="px-2 py-1 rounded-lg bg-muted">{senior.city}</span>
-                    <span className="px-2 py-1 rounded-lg bg-muted flex items-center gap-1">
-                      <Clock className="size-3" /> {senior.availableHours}
-                    </span>
+                    {senior.hostel && <span className="px-2 py-1 rounded-lg bg-muted">{senior.hostel}</span>}
+                    {senior.city && <span className="px-2 py-1 rounded-lg bg-muted">{senior.city}</span>}
+                    {senior.availableHours && (
+                      <span className="px-2 py-1 rounded-lg bg-muted flex items-center gap-1">
+                        <Clock className="size-3" /> {senior.availableHours}
+                      </span>
+                    )}
                   </div>
                 </div>
 
                 {/* Stats row */}
                 <div className="mt-5 grid grid-cols-4 gap-2">
                   {[
-                    { icon: Star, label: "Rating", value: avgRating, color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/30" },
+                    { icon: Star, label: "Rating", value: avgRating ?? "New", color: "text-amber-500", bg: "bg-amber-50 dark:bg-amber-950/30" },
                     { icon: MessageSquare, label: "Answered", value: senior.answered, color: "text-sky-500", bg: "bg-sky-50 dark:bg-sky-950/30" },
-                    { icon: Zap, label: "Response", value: senior.response, color: "text-violet-500", bg: "bg-violet-50 dark:bg-violet-950/30" },
+                    { icon: Zap, label: "Response", value: senior.responseTime || "—", color: "text-violet-500", bg: "bg-violet-50 dark:bg-violet-950/30" },
                     { icon: Eye, label: "Views", value: `${senior.profileViews}+`, color: "text-emerald-500", bg: "bg-emerald-50 dark:bg-emerald-950/30" },
                   ].map((s) => (
                     <div key={s.label} className={`${s.bg} rounded-2xl p-3 text-center`}>
@@ -184,9 +266,7 @@ function SeniorProfile() {
                   <button
                     key={t.key}
                     onClick={() => setActiveTab(t.key)}
-                    className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 text-sm font-medium transition relative ${
-                      activeTab === t.key ? "text-primary" : "text-muted-foreground hover:text-foreground"
-                    }`}
+                    className={`flex-1 flex items-center justify-center gap-1.5 py-3.5 text-sm font-medium transition relative ${activeTab === t.key ? "text-primary" : "text-muted-foreground hover:text-foreground"}`}
                   >
                     <t.icon className="size-3.5" />
                     {t.label}
@@ -197,7 +277,6 @@ function SeniorProfile() {
                 ))}
               </div>
 
-              {/* Tab content */}
               <AnimatePresence mode="wait">
                 <motion.div
                   key={activeTab}
@@ -213,13 +292,13 @@ function SeniorProfile() {
                       {senior.bio ? (
                         <p className="text-sm text-muted-foreground leading-relaxed">{senior.bio}</p>
                       ) : (
-                        <p className="text-sm text-muted-foreground italic">No bio yet.</p>
+                        <p className="text-sm text-muted-foreground italic">Bio not added yet.</p>
                       )}
                       <div className="grid sm:grid-cols-2 gap-3 pt-2">
                         {[
-                          { label: "Available Hours", value: senior.availableHours, icon: Clock },
-                          { label: "Max Queries / Week", value: `${senior.maxQueriesPerWeek} queries`, icon: MessageSquare },
-                          { label: "Accommodation", value: senior.hostel, icon: MapPin },
+                          { label: "Available Hours", value: senior.availableHours || "Not specified", icon: Clock },
+                          { label: "Max Queries / Week", value: senior.maxQueriesPerWeek ? `${senior.maxQueriesPerWeek} queries` : "Not specified", icon: MessageSquare },
+                          { label: "Accommodation", value: senior.hostel || "Not specified", icon: MapPin },
                           { label: "Questions Answered", value: `${senior.answered} total`, icon: CheckCircle2 },
                         ].map((d) => (
                           <div key={d.label} className="flex items-center gap-3 bg-muted/40 rounded-xl p-3">
@@ -237,22 +316,28 @@ function SeniorProfile() {
                   {/* Topics */}
                   {activeTab === "topics" && (
                     <div>
-                      <p className="text-sm text-muted-foreground mb-4">Ask {senior.name.split(" ")[0]} anything about these topics:</p>
-                      <div className="flex flex-wrap gap-2">
-                        {senior.topics.map((t, i) => (
-                          <motion.span
-                            key={t}
-                            initial={{ opacity: 0, scale: 0.85 }}
-                            animate={{ opacity: 1, scale: 1 }}
-                            transition={{ delay: i * 0.04 }}
-                            className="px-4 py-2 rounded-xl bg-accent text-primary text-sm font-medium border border-accent hover:bg-primary hover:text-white hover:border-primary cursor-pointer transition"
-                            onClick={() => { setChatMsg(`I have a question about ${t}: `); setChatOpen(true); }}
-                          >
-                            {t}
-                          </motion.span>
-                        ))}
-                      </div>
-                      <p className="text-xs text-muted-foreground mt-4">💡 Click a topic to start a conversation</p>
+                      {senior.topics?.length > 0 ? (
+                        <>
+                          <p className="text-sm text-muted-foreground mb-4">Ask {senior.fullName.split(" ")[0]} anything about these topics:</p>
+                          <div className="flex flex-wrap gap-2">
+                            {senior.topics.map((t, i) => (
+                              <motion.span
+                                key={t}
+                                initial={{ opacity: 0, scale: 0.85 }}
+                                animate={{ opacity: 1, scale: 1 }}
+                                transition={{ delay: i * 0.04 }}
+                                className="px-4 py-2 rounded-xl bg-accent text-primary text-sm font-medium border border-accent hover:bg-primary hover:text-white hover:border-primary cursor-pointer transition"
+                                onClick={handleChatClick}
+                              >
+                                {t}
+                              </motion.span>
+                            ))}
+                          </div>
+                          <p className="text-xs text-muted-foreground mt-4">💡 Click a topic to start a conversation</p>
+                        </>
+                      ) : (
+                        <p className="text-sm text-muted-foreground italic">No topics added yet.</p>
+                      )}
                     </div>
                   )}
 
@@ -262,112 +347,33 @@ function SeniorProfile() {
                       {/* Rating summary */}
                       <div className="flex items-center gap-4 p-4 bg-amber-50 dark:bg-amber-950/20 rounded-2xl border border-amber-200 dark:border-amber-800">
                         <div className="text-center">
-                          <div className="text-4xl font-black text-amber-500">{avgRating}</div>
+                          <div className="text-4xl font-black text-amber-500">{avgRating ?? "—"}</div>
                           <div className="flex items-center gap-0.5 justify-center mt-1">
                             {Array.from({ length: 5 }).map((_, j) => (
-                              <Star key={j} className={`size-3.5 ${j < Math.round(Number(avgRating)) ? "fill-amber-400 text-amber-400" : "text-muted"}`} />
+                              <Star key={j} className={`size-3.5 ${j < Math.round(senior.rating ?? 0) ? "fill-amber-400 text-amber-400" : "text-muted"}`} />
                             ))}
                           </div>
-                          <div className="text-xs text-muted-foreground mt-1">{reviews.length} reviews</div>
+                          <div className="text-xs text-muted-foreground mt-1">{senior.reviews} reviews</div>
                         </div>
-                        <div className="flex-1 space-y-1">
-                          {[5, 4, 3, 2, 1].map((star) => {
-                            const count = reviews.filter((r) => r.rating === star).length;
-                            const pct = reviews.length > 0 ? (count / reviews.length) * 100 : 0;
-                            return (
-                              <div key={star} className="flex items-center gap-2 text-xs">
-                                <span className="w-4 text-right text-muted-foreground">{star}</span>
-                                <Star className="size-3 fill-amber-400 text-amber-400" />
-                                <div className="flex-1 h-1.5 bg-muted rounded-full overflow-hidden">
-                                  <motion.div
-                                    initial={{ width: 0 }}
-                                    animate={{ width: `${pct}%` }}
-                                    transition={{ delay: 0.2, duration: 0.5 }}
-                                    className="h-full bg-amber-400 rounded-full"
-                                  />
-                                </div>
-                                <span className="w-5 text-muted-foreground">{count}</span>
-                              </div>
-                            );
-                          })}
+                        <div className="flex-1 text-sm text-muted-foreground">
+                          {senior.reviews === 0
+                            ? "No reviews yet. Be the first to leave one!"
+                            : "Based on junior feedback."}
                         </div>
                       </div>
 
-                      {/* Write a review CTA */}
+                      {/* Write review CTA */}
                       <button
                         onClick={() => setReviewOpen(true)}
                         className="w-full py-3 rounded-xl border-2 border-dashed border-border text-sm text-muted-foreground hover:border-primary/40 hover:text-primary transition flex items-center justify-center gap-2"
                       >
                         <Star className="size-4" /> Write a Review
                       </button>
-
-                      {reviews.length === 0 ? (
-                        <div className="text-center py-8 text-muted-foreground text-sm">No reviews yet — be the first!</div>
-                      ) : (
-                        reviews.map((r, i) => (
-                          <motion.div
-                            key={r.id}
-                            initial={{ opacity: 0, y: 6 }}
-                            animate={{ opacity: 1, y: 0 }}
-                            transition={{ delay: i * 0.08 }}
-                            className="flex gap-4 pb-4 border-b border-border last:border-0 last:pb-0"
-                          >
-                            <div className="size-10 rounded-full grid place-items-center text-white font-semibold shrink-0 shadow-sm" style={{ background: "linear-gradient(135deg,#6D4AFF,#0EA5E9)" }}>
-                              {r.avatar}
-                            </div>
-                            <div className="flex-1">
-                              <div className="flex items-center gap-2 flex-wrap">
-                                <div className="font-semibold text-sm">{r.name}</div>
-                                <div className="flex items-center gap-0.5">
-                                  {Array.from({ length: 5 }).map((_, j) => (
-                                    <Star key={j} className={`size-3 ${j < r.rating ? "fill-amber-400 text-amber-400" : "text-muted"}`} />
-                                  ))}
-                                </div>
-                                <span className="text-xs text-muted-foreground ml-auto">{r.time}</span>
-                              </div>
-                              <div className="text-[11px] text-muted-foreground mt-0.5">{r.college}</div>
-                              <p className="text-sm mt-2 leading-relaxed">{r.comment}</p>
-                              <button className="mt-2 text-xs text-muted-foreground hover:text-primary flex items-center gap-1 transition">
-                                <ThumbsUp className="size-3" /> Helpful
-                              </button>
-                            </div>
-                          </motion.div>
-                        ))
-                      )}
+                      <p className="text-xs text-center text-muted-foreground">Review submission — full backend coming in Phase 2 🚀</p>
                     </div>
                   )}
                 </motion.div>
               </AnimatePresence>
-            </div>
-
-            {/* More seniors from same college */}
-            <div className="bg-card rounded-2xl p-5 border border-border shadow-soft">
-              <h3 className="font-semibold mb-4">More from {senior.college}</h3>
-              <div className="space-y-1">
-                {seniors.filter((s) => s.id !== senior.id && s.college === senior.college).map((s) => (
-                  <Link
-                    key={s.id}
-                    to={`/seniors/${s.id}`}
-                    className="flex items-center gap-3 py-3 px-2 rounded-xl hover:bg-accent transition group -mx-2"
-                  >
-                    <div className="size-10 rounded-full grid place-items-center text-white font-semibold text-sm shadow-sm shrink-0" style={{ background: "linear-gradient(135deg,#6D4AFF,#0EA5E9)" }}>
-                      {s.name[0]}
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <div className="text-sm font-medium flex items-center gap-1.5">
-                        {s.name} <BadgeCheck className="size-3.5 text-primary" />
-                      </div>
-                      <div className="text-[10px] text-muted-foreground">{s.branch} · {s.year}</div>
-                    </div>
-                    <div className="flex items-center gap-3 shrink-0">
-                      <div className="flex items-center gap-1 text-xs text-amber-500 font-semibold">
-                        <Star className="size-3 fill-amber-400" /> {s.rating}
-                      </div>
-                      <ChevronRight className="size-4 text-muted-foreground group-hover:text-primary transition" />
-                    </div>
-                  </Link>
-                ))}
-              </div>
             </div>
           </div>
 
@@ -382,22 +388,27 @@ function SeniorProfile() {
             >
               <div className="flex items-center gap-3 mb-4">
                 <div className="relative">
-                  <div className="size-14 rounded-2xl grid place-items-center text-white font-bold text-xl shadow-glow" style={{ background: "linear-gradient(135deg,#6D4AFF,#0EA5E9)" }}>
-                    {senior.name[0]}
-                  </div>
-                  <span className={`absolute -bottom-0.5 -right-0.5 size-4 rounded-full border-2 border-card ${senior.status === "Online" ? "bg-emerald-500" : "bg-amber-400"}`} />
+                  {senior.photoURL ? (
+                    <img src={senior.photoURL} alt={senior.fullName} className="size-14 rounded-2xl object-cover border-2 border-primary/20" />
+                  ) : (
+                    <div className="size-14 rounded-2xl grid place-items-center text-white font-bold text-xl shadow-glow" style={{ background: "linear-gradient(135deg,#6D4AFF,#0EA5E9)" }}>
+                      {initial}
+                    </div>
+                  )}
+                  {senior.isVerified && (
+                    <span className="absolute -bottom-0.5 -right-0.5 size-4 rounded-full bg-emerald-500 border-2 border-card" />
+                  )}
                 </div>
                 <div>
-                  <div className="font-semibold flex items-center gap-1">{senior.name} <BadgeCheck className="size-4 text-primary" /></div>
-                  <div className="text-xs text-muted-foreground">{senior.branch} · {senior.year}</div>
-                  <div className="text-xs text-emerald-600 font-medium mt-0.5">● {senior.status}</div>
+                  <div className="font-semibold flex items-center gap-1">{senior.fullName} <BadgeCheck className="size-4 text-primary" /></div>
+                  <div className="text-xs text-muted-foreground">{senior.branch || "—"} · {senior.year || "—"}</div>
                 </div>
               </div>
 
               <div className="space-y-2 mb-5">
                 {[
-                  { icon: Zap, text: `Responds in ${senior.response}`, color: "text-amber-500" },
-                  { icon: Clock, text: `Available: ${senior.availableHours}`, color: "text-muted-foreground" },
+                  { icon: Zap, text: `Responds in ${senior.responseTime || "a few hours"}`, color: "text-amber-500" },
+                  { icon: Clock, text: `Available: ${senior.availableHours || "Flexible"}`, color: "text-muted-foreground" },
                   { icon: CheckCircle2, text: `${senior.answered} questions answered`, color: "text-emerald-500" },
                   { icon: Flame, text: `${senior.profileViews}+ profile views`, color: "text-orange-400" },
                 ].map((d) => (
@@ -411,13 +422,13 @@ function SeniorProfile() {
               <motion.button
                 whileHover={{ scale: 1.02 }}
                 whileTap={{ scale: 0.98 }}
-                onClick={() => setChatOpen(true)}
+                onClick={handleChatClick}
                 className="w-full py-3.5 rounded-2xl gradient-brand text-white font-semibold flex items-center justify-center gap-2 shadow-glow hover:opacity-95 transition text-sm"
               >
-                <MessageSquare className="size-4" /> Chat with {senior.name.split(" ")[0]}
+                <MessageSquare className="size-4" /> Chat with {senior.fullName.split(" ")[0]}
               </motion.button>
               <button
-                onClick={() => { setActiveTab("topics"); document.querySelector(".bg-card.rounded-2xl")?.scrollIntoView({ behavior: "smooth" }); }}
+                onClick={() => setActiveTab("topics")}
                 className="w-full py-2.5 mt-2 rounded-2xl border border-border text-sm font-medium hover:bg-accent transition"
               >
                 Ask a Quick Question
@@ -430,21 +441,33 @@ function SeniorProfile() {
                 </div>
                 <div className="flex items-center gap-1">
                   <Star className="size-3.5 fill-amber-400 text-amber-400" />
-                  {avgRating} / 5
+                  {avgRating ?? "Not rated"} / 5
                 </div>
               </div>
             </motion.div>
 
             {/* Verified badge */}
-            <div className="bg-card rounded-2xl p-4 border border-border shadow-soft flex items-center gap-3">
-              <div className="size-10 rounded-xl bg-primary/10 text-primary grid place-items-center shrink-0">
-                <BadgeCheck className="size-5" />
+            {senior.isVerified ? (
+              <div className="bg-card rounded-2xl p-4 border border-border shadow-soft flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-emerald-100 text-emerald-600 grid place-items-center shrink-0">
+                  <BadgeCheck className="size-5" />
+                </div>
+                <div>
+                  <div className="font-semibold text-sm">Verified Student</div>
+                  <div className="text-xs text-muted-foreground">College email verified ✓</div>
+                </div>
               </div>
-              <div>
-                <div className="font-semibold text-sm">Verified Student</div>
-                <div className="text-xs text-muted-foreground">College email verified ✓</div>
+            ) : (
+              <div className="bg-card rounded-2xl p-4 border border-border shadow-soft flex items-center gap-3">
+                <div className="size-10 rounded-xl bg-amber-100 text-amber-600 grid place-items-center shrink-0">
+                  <BadgeCheck className="size-5" />
+                </div>
+                <div>
+                  <div className="font-semibold text-sm">Verification Pending</div>
+                  <div className="text-xs text-muted-foreground">Admin review in progress</div>
+                </div>
               </div>
-            </div>
+            )}
 
             {/* Achievement */}
             <div className="rounded-2xl p-4 shadow-glow relative overflow-hidden" style={{ background: "linear-gradient(135deg,#6D4AFF,#0EA5E9)" }}>
@@ -452,13 +475,17 @@ function SeniorProfile() {
               <div className="relative flex items-center gap-3">
                 <Award className="size-6 text-amber-300 shrink-0" />
                 <div>
-                  <div className="text-sm font-semibold text-white">Top Mentor ⭐</div>
-                  <div className="text-xs text-white/80">Rated {avgRating}/5 by {senior.reviews} juniors</div>
+                  <div className="text-sm font-semibold text-white">College Mentor ⭐</div>
+                  <div className="text-xs text-white/80">
+                    {senior.answered > 0
+                      ? `Answered ${senior.answered} questions`
+                      : "Just joined — be their first chat!"}
+                  </div>
                 </div>
               </div>
             </div>
 
-            {/* Leave a review CTA */}
+            {/* Leave a review */}
             <button
               onClick={() => setReviewOpen(true)}
               className="w-full py-3 rounded-2xl border border-border bg-card hover:bg-accent text-sm font-medium transition flex items-center justify-center gap-2 shadow-soft"
@@ -470,92 +497,16 @@ function SeniorProfile() {
       </div>
 
       {/* ── Chat Modal ── */}
-      <AnimatePresence>
-        {chatOpen && (
-          <>
-            <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
-              className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
-              onClick={() => setChatOpen(false)}
-            />
-            <motion.div
-              initial={{ opacity: 0, scale: 0.95, y: 20 }}
-              animate={{ opacity: 1, scale: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95, y: 20 }}
-              transition={{ type: "spring", damping: 25, stiffness: 300 }}
-              className="fixed inset-x-4 bottom-4 lg:inset-auto lg:bottom-8 lg:right-8 lg:w-[400px] z-50 bg-card rounded-3xl border border-border shadow-2xl overflow-hidden"
-            >
-              {/* Modal header */}
-              <div className="gradient-brand p-4 flex items-center gap-3">
-                <div className="size-10 rounded-full bg-white/20 grid place-items-center text-white font-bold">
-                  {senior.name[0]}
-                </div>
-                <div className="flex-1">
-                  <div className="font-semibold text-white text-sm">{senior.name}</div>
-                  <div className="text-xs text-white/80">{senior.college} · Usually replies in {senior.response}</div>
-                </div>
-                <button onClick={() => setChatOpen(false)} className="size-8 rounded-xl bg-white/20 grid place-items-center text-white hover:bg-white/30 transition">
-                  <X className="size-4" />
-                </button>
-              </div>
-
-              {/* Chat body */}
-              <div className="p-4 space-y-4">
-                <div className="bg-accent rounded-2xl rounded-tl-sm p-3 text-sm max-w-[85%]">
-                  👋 Hey! I'm {senior.name.split(" ")[0]}. Ask me anything about {senior.college}, {senior.branch}, or campus life!
-                </div>
-
-                <div className="space-y-2">
-                  <div className="text-xs text-muted-foreground font-medium">Quick questions:</div>
-                  <div className="flex flex-wrap gap-1.5">
-                    {["How is placement?", "How is hostel?", "How is the branch?"].map((q) => (
-                      <button
-                        key={q}
-                        onClick={() => setChatMsg(q)}
-                        className={`px-3 py-1.5 rounded-xl border text-xs font-medium transition ${chatMsg === q ? "border-primary bg-primary/10 text-primary" : "border-border hover:border-primary/40 hover:bg-accent"}`}
-                      >
-                        {q}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-
-                {/* Input */}
-                <div className="flex gap-2 items-end">
-                  <textarea
-                    value={chatMsg}
-                    onChange={(e) => setChatMsg(e.target.value)}
-                    onKeyDown={(e) => { if (e.key === "Enter" && !e.shiftKey) { e.preventDefault(); handleSendChat(); } }}
-                    placeholder={`Ask ${senior.name.split(" ")[0]} anything…`}
-                    rows={2}
-                    className="flex-1 px-4 py-3 rounded-2xl bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring/30 text-sm resize-none"
-                  />
-                  <motion.button
-                    whileHover={{ scale: 1.05 }}
-                    whileTap={{ scale: 0.95 }}
-                    onClick={handleSendChat}
-                    className="size-11 rounded-2xl gradient-brand grid place-items-center text-white shadow-glow shrink-0"
-                  >
-                    <Send className="size-4" />
-                  </motion.button>
-                </div>
-                <p className="text-[10px] text-muted-foreground text-center">Chat feature — full real-time coming soon! 🚀</p>
-              </div>
-            </motion.div>
-          </>
-        )}
-      </AnimatePresence>
+      {chatOpen && senior && (
+        <FirstMessageModal senior={senior} onClose={() => setChatOpen(false)} />
+      )}
 
       {/* ── Review Modal ── */}
       <AnimatePresence>
         {reviewOpen && (
           <>
             <motion.div
-              initial={{ opacity: 0 }}
-              animate={{ opacity: 1 }}
-              exit={{ opacity: 0 }}
+              initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}
               className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50"
               onClick={() => setReviewOpen(false)}
             />
@@ -572,18 +523,15 @@ function SeniorProfile() {
                   <X className="size-4" />
                 </button>
               </div>
-
               <div className="flex items-center gap-3 mb-5 p-3 rounded-2xl bg-muted/40">
                 <div className="size-10 rounded-full grid place-items-center text-white font-bold text-sm shadow-sm" style={{ background: "linear-gradient(135deg,#6D4AFF,#0EA5E9)" }}>
-                  {senior.name[0]}
+                  {initial}
                 </div>
                 <div>
-                  <div className="font-semibold text-sm">{senior.name}</div>
+                  <div className="font-semibold text-sm">{senior.fullName}</div>
                   <div className="text-xs text-muted-foreground">{senior.branch} · {senior.year}</div>
                 </div>
               </div>
-
-              {/* Star rating picker */}
               <div className="mb-4">
                 <div className="text-sm font-medium mb-2">Your Rating</div>
                 <div className="flex items-center gap-1.5">
@@ -593,7 +541,6 @@ function SeniorProfile() {
                       onMouseEnter={() => setHoverStar(star)}
                       onMouseLeave={() => setHoverStar(0)}
                       onClick={() => setReviewRating(star)}
-                      className="transition"
                     >
                       <Star className={`size-8 transition ${star <= (hoverStar || reviewRating) ? "fill-amber-400 text-amber-400 scale-110" : "text-muted"}`} />
                     </button>
@@ -603,26 +550,20 @@ function SeniorProfile() {
                   </span>
                 </div>
               </div>
-
-              {/* Review text */}
               <div className="mb-5">
                 <div className="text-sm font-medium mb-2">Your Review</div>
                 <textarea
                   value={reviewText}
                   onChange={(e) => setReviewText(e.target.value)}
-                  placeholder={`Share your experience chatting with ${senior.name.split(" ")[0]}…`}
+                  placeholder={`Share your experience chatting with ${senior.fullName.split(" ")[0]}…`}
                   rows={4}
                   className="w-full px-4 py-3 rounded-2xl bg-background border border-border focus:outline-none focus:ring-2 focus:ring-ring/30 text-sm resize-none"
                 />
               </div>
-
               <div className="flex gap-3">
-                <button onClick={() => setReviewOpen(false)} className="flex-1 py-3 rounded-2xl border border-border text-sm font-medium hover:bg-accent transition">
-                  Cancel
-                </button>
+                <button onClick={() => setReviewOpen(false)} className="flex-1 py-3 rounded-2xl border border-border text-sm font-medium hover:bg-accent transition">Cancel</button>
                 <motion.button
-                  whileHover={{ scale: 1.01 }}
-                  whileTap={{ scale: 0.98 }}
+                  whileHover={{ scale: 1.01 }} whileTap={{ scale: 0.98 }}
                   onClick={handleSubmitReview}
                   className="flex-1 py-3 rounded-2xl gradient-brand text-white text-sm font-semibold shadow-glow"
                 >

@@ -65,6 +65,7 @@ interface AuthContextType {
   updateUserProfile: (data: any) => Promise<void>;
   uploadProfilePhoto: (file: File) => Promise<string>;
   deleteAccount: (password: string) => Promise<void>;
+  refreshUserData: () => Promise<void>;  // NEW: force refresh from Firestore
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -226,22 +227,65 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     if (!user) throw new Error("No authenticated user found.");
 
     const userDocRef = doc(db, "users", user.uid);
-    const updatedData = {
+    const now = new Date().toISOString();
+
+    // Read existing user doc to carry forward name, email, photo, etc.
+    let existingUser: any = {};
+    try {
+      const snap = await getDoc(userDocRef);
+      if (snap.exists()) existingUser = snap.data();
+    } catch { /* ignore */ }
+
+    const updatedUserData = {
       ...seniorData,
       role: "senior",
       onboardingCompleted: true,
-      isVerified: false, // admin can verify later
-      rating: 0,
-      reviews: 0,
-      answered: 0,
-      profileViews: 0,
-      updatedAt: new Date().toISOString(),
+      isVerified: false,
+      verificationStatus: "not_started",
+      rating: existingUser.rating ?? 0,
+      reviews: existingUser.reviews ?? 0,
+      answered: existingUser.answered ?? 0,
+      profileViews: existingUser.profileViews ?? 0,
+      updatedAt: now,
     };
 
-    await updateDoc(userDocRef, updatedData);
+    // 1. Update users/{uid}
+    await updateDoc(userDocRef, updatedUserData);
+
+    // 2. Write to seniorProfiles/{uid} (the public mentor profile)
+    const profileRef = doc(db, "seniorProfiles", user.uid);
+    const seniorProfileDoc = {
+      uid: user.uid,
+      email: user.email ?? existingUser.email ?? "",
+      fullName: existingUser.fullName ?? user.displayName ?? "",
+      photoURL: existingUser.photoURL ?? "",
+      role: "senior" as const,
+      onboardingCompleted: true,
+      college: seniorData.college ?? "",
+      branch: seniorData.branch ?? "",
+      year: seniorData.year ?? "",
+      city: seniorData.city ?? "",
+      hostel: seniorData.hostel ?? "Day Scholar",
+      topics: seniorData.topics ?? [],
+      bio: seniorData.bio ?? existingUser.bio ?? "",
+      phone: seniorData.phone ?? existingUser.phone ?? "",
+      availableHours: seniorData.availableHours ?? "Flexible",
+      responseTime: seniorData.responseTime ?? "A few hours",
+      maxQueriesPerWeek: seniorData.maxQueriesPerWeek ?? "10",
+      isVerified: false,
+      verificationStatus: "not_started",
+      rating: existingUser.rating ?? 0,
+      reviews: existingUser.reviews ?? 0,
+      answered: existingUser.answered ?? 0,
+      profileViews: existingUser.profileViews ?? 0,
+      createdAt: existingUser.createdAt ?? now,
+      updatedAt: now,
+    };
+    await setDoc(profileRef, seniorProfileDoc, { merge: true });
+
     setUserData((prev: any) => ({
       ...prev,
-      ...updatedData,
+      ...updatedUserData,
     }));
   };
 
@@ -255,7 +299,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatedAt: new Date().toISOString(),
     };
 
-    // Update Firestore
+    // Update Firestore users doc
     await updateDoc(userDocRef, updatedData);
 
     // Update Firebase Auth display name if changed
@@ -266,6 +310,31 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     // Update Firebase Auth photo URL if changed
     if (profileData.photoURL !== undefined) {
       await updateProfile(user, { photoURL: profileData.photoURL });
+    }
+
+    // ── If senior, also sync seniorProfiles/{uid} ──────────────────────
+    // We check userData?.role here (local state) for the role check
+    if (userData?.role === "senior") {
+      const seniorFields: Record<string, any> = {
+        updatedAt: updatedData.updatedAt,
+      };
+      const syncKeys = [
+        "fullName", "photoURL", "phone", "bio",
+        "college", "branch", "year", "city", "hostel",
+        "topics", "availableHours", "responseTime", "maxQueriesPerWeek",
+      ];
+      for (const key of syncKeys) {
+        if (profileData[key] !== undefined) {
+          seniorFields[key] = profileData[key];
+        }
+      }
+      const profileRef = doc(db, "seniorProfiles", user.uid);
+      try {
+        await setDoc(profileRef, seniorFields, { merge: true });
+      } catch (syncErr) {
+        // Non-critical — log but don't throw
+        console.warn("[updateUserProfile] Failed to sync seniorProfiles:", syncErr);
+      }
     }
 
     setUserData((prev: any) => ({
@@ -288,6 +357,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       updatedAt: new Date().toISOString(),
     });
 
+    // If senior, also sync photo to seniorProfiles
+    if (userData?.role === "senior") {
+      const profileRef = doc(db, "seniorProfiles", user.uid);
+      try {
+        await setDoc(profileRef, { photoURL: base64Photo, updatedAt: new Date().toISOString() }, { merge: true });
+      } catch { /* non-critical */ }
+    }
+
     // Update Firebase Auth profile (use empty string — Auth photoURL has a
     // URL length limit and Base64 strings are too long for it)
     try {
@@ -302,6 +379,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }));
 
     return base64Photo;
+  };
+
+  // ── Force refresh user data from Firestore ────────────────────────────────
+  const refreshUserData = async () => {
+    if (!user) return;
+    try {
+      const userDocRef = doc(db, "users", user.uid);
+      const snap = await getDoc(userDocRef);
+      if (snap.exists()) {
+        setUserData(snap.data());
+      }
+    } catch (err) {
+      console.error("[refreshUserData] failed:", err);
+    }
   };
 
   // ── Delete account ────────────────────────────────────────────────────────
@@ -324,7 +415,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <AuthContext.Provider value={{ user, userData, loading, signUp, logIn, logOut, saveOnboarding, saveSeniorOnboarding, updateUserProfile, uploadProfilePhoto, deleteAccount }}>
+    <AuthContext.Provider value={{ user, userData, loading, signUp, logIn, logOut, saveOnboarding, saveSeniorOnboarding, updateUserProfile, uploadProfilePhoto, deleteAccount, refreshUserData }}>
       {children}
     </AuthContext.Provider>
   );

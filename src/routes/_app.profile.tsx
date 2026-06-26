@@ -10,6 +10,7 @@ import { seniors, activity } from "@/lib/mock";
 import { useColleges } from "@/hooks/useColleges";
 import { useAuth } from "@/hooks/useAuth";
 import { toast } from "sonner";
+import { SeniorProfileSettings } from "@/components/SeniorProfileSettings";
 
 export const Route = createFileRoute("/_app/profile")({
   head: () => ({
@@ -24,6 +25,10 @@ export const Route = createFileRoute("/_app/profile")({
 function Profile() {
   const { user, userData, updateUserProfile, uploadProfilePhoto, deleteAccount, logOut } = useAuth();
   const { colleges } = useColleges();
+
+  if (userData?.role === "senior") {
+    return <SeniorProfileSettings />;
+  }
 
   const [showEditModal, setShowEditModal] = useState(false);
   const [showShareModal, setShowShareModal] = useState(false);

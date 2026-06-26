@@ -1,4 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router";
+import { useState, useMemo } from "react";
 import { Bookmark, Filter, ChevronDown, Heart, Sparkles, Star, TrendingUp, IndianRupee, Users, Loader2 } from "lucide-react";
 import { RobotMascot } from "@/components/Mascots";
 import { useColleges } from "@/hooks/useColleges";
@@ -18,6 +19,37 @@ const tabs = [
 
 function Explore() {
   const { colleges, loading } = useColleges();
+  const [activeTab, setActiveTab] = useState("All Colleges");
+  const [selectedTypes, setSelectedTypes] = useState<string[]>([]);
+
+  const filteredColleges = useMemo(() => {
+    let result = colleges;
+
+    // Apply Tab Filters
+    if (activeTab === "Top Rated") {
+      result = result.filter(c => c.rating >= 4.5);
+    } else if (activeTab === "High Placement") {
+      result = result.filter(c => parseInt(c.placement.replace(/[^0-9]/g, '')) >= 90);
+    } else if (activeTab === "Low Fees") {
+      result = result.filter(c => {
+         const feeNum = parseInt(c.fees.replace(/[^0-9]/g, ''));
+         return feeNum <= 200000;
+      });
+    }
+
+    // Apply College Type Filter
+    if (selectedTypes.length > 0) {
+      result = result.filter(c => 
+        selectedTypes.some(t => c.type === t || c.tags?.includes(t))
+      );
+    }
+
+    return result;
+  }, [colleges, activeTab, selectedTypes]);
+
+  const toggleType = (type: string) => {
+    setSelectedTypes(prev => prev.includes(type) ? prev.filter(t => t !== type) : [...prev, type]);
+  };
 
   if (loading) {
     return (
@@ -46,12 +78,21 @@ function Explore() {
         {["Tamil Nadu","B.Tech","CSE","Fees: Any","Ranking","More Filters"].map(f=>(
           <button key={f} className="px-3 py-2 rounded-xl border border-border text-sm hover:bg-accent flex items-center gap-1.5">{f} <ChevronDown className="size-3.5" /></button>
         ))}
-        <button className="ml-auto text-sm text-primary font-medium px-2">Clear All</button>
+        <button 
+          onClick={() => { setActiveTab("All Colleges"); setSelectedTypes([]); }}
+          className="ml-auto text-sm text-primary font-medium px-2"
+        >
+          Clear All
+        </button>
       </div>
 
       <div className="grid grid-cols-2 md:grid-cols-5 gap-3">
         {tabs.map((t,i)=>(
-          <button key={t.l} className={`rounded-2xl p-3 border text-left transition ${i===0 ? "border-primary bg-accent/40" : "border-border bg-card hover:border-primary/30"}`}>
+          <button 
+            key={t.l} 
+            onClick={() => setActiveTab(t.l)}
+            className={`rounded-2xl p-3 border text-left transition ${activeTab === t.l ? "border-primary bg-accent/40" : "border-border bg-card hover:border-primary/30"}`}
+          >
             <div className="flex items-center gap-2">
               {t.icon && <t.icon className={`size-4 ${t.c}`} />}
               <span className="font-semibold text-sm">{t.l}</span>
@@ -64,12 +105,12 @@ function Explore() {
       <div className="grid lg:grid-cols-[1fr_320px] gap-6">
         <div className="space-y-4">
           <div className="flex items-center justify-between">
-            <h2 className="font-semibold">5,210 Colleges Found</h2>
+            <h2 className="font-semibold">{filteredColleges.length.toLocaleString()} Colleges Found</h2>
             <div className="text-sm flex items-center gap-2">Sort by: <button className="px-3 py-1.5 rounded-lg border border-border flex items-center gap-1">Relevance <ChevronDown className="size-3.5" /></button></div>
           </div>
 
           <div className="space-y-3">
-            {colleges.map(c => (
+            {filteredColleges.map(c => (
               <div key={c.id} className="bg-card rounded-2xl border border-border p-4 shadow-soft hover:border-primary/30 transition">
                 <div className="flex gap-4">
                   <div className="size-32 rounded-xl gradient-brand shrink-0 relative">
@@ -112,7 +153,7 @@ function Explore() {
           <div className="bg-card rounded-2xl p-5 border border-border shadow-soft">
             <div className="flex items-center justify-between mb-4">
               <h3 className="font-semibold">Narrow Your Search</h3>
-              <button className="text-xs text-primary">Reset</button>
+              <button onClick={() => setSelectedTypes([])} className="text-xs text-primary">Reset</button>
             </div>
             <div>
               <div className="text-sm font-medium mb-2">Fee Range (per year)</div>
@@ -127,10 +168,14 @@ function Explore() {
               <div className="text-sm font-medium mb-3">College Type</div>
               <div className="space-y-2">
                 {[["Government","950"],["Government Aided","1,250"],["Private","2,810"],["Deemed University","200"]].map(([t,n])=>(
-                  <label key={t as string} className="flex items-center gap-2 text-sm">
-                    <input type="checkbox" className="size-4 rounded border-border accent-violet-600" />
+                  <label key={t as string} className="flex items-center gap-2 text-sm cursor-pointer">
+                    <input 
+                      type="checkbox" 
+                      checked={selectedTypes.includes(t as string)}
+                      onChange={() => toggleType(t as string)}
+                      className="size-4 rounded border-border accent-violet-600 cursor-pointer" 
+                    />
                     <span className="flex-1">{t}</span>
-                    <span className="text-xs text-muted-foreground">({n})</span>
                   </label>
                 ))}
               </div>

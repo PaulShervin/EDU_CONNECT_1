@@ -25,6 +25,7 @@ import { Route as AppNotificationsRouteImport } from './routes/_app.notification
 import { Route as AppExploreRouteImport } from './routes/_app.explore'
 import { Route as AppDashboardRouteImport } from './routes/_app.dashboard'
 import { Route as AppCompareRouteImport } from './routes/_app.compare'
+import { Route as AppChatRouteImport } from './routes/_app.chat'
 import { Route as AppAiRouteImport } from './routes/_app.ai'
 import { Route as AppActivityRouteImport } from './routes/_app.activity'
 import { Route as AppSeniorsIdRouteImport } from './routes/_app.seniors.$id'
@@ -108,6 +109,11 @@ const AppCompareRoute = AppCompareRouteImport.update({
   path: '/compare',
   getParentRoute: () => AppRoute,
 } as any)
+const AppChatRoute = AppChatRouteImport.update({
+  id: '/chat',
+  path: '/chat',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppAiRoute = AppAiRouteImport.update({
   id: '/ai',
   path: '/ai',
@@ -132,6 +138,7 @@ export interface FileRoutesByFullPath {
   '/signup': typeof SignupRoute
   '/activity': typeof AppActivityRoute
   '/ai': typeof AppAiRoute
+  '/chat': typeof AppChatRoute
   '/compare': typeof AppCompareRoute
   '/dashboard': typeof AppDashboardRoute
   '/explore': typeof AppExploreRoute
@@ -152,6 +159,7 @@ export interface FileRoutesByTo {
   '/signup': typeof SignupRoute
   '/activity': typeof AppActivityRoute
   '/ai': typeof AppAiRoute
+  '/chat': typeof AppChatRoute
   '/compare': typeof AppCompareRoute
   '/dashboard': typeof AppDashboardRoute
   '/explore': typeof AppExploreRoute
@@ -174,6 +182,7 @@ export interface FileRoutesById {
   '/signup': typeof SignupRoute
   '/_app/activity': typeof AppActivityRoute
   '/_app/ai': typeof AppAiRoute
+  '/_app/chat': typeof AppChatRoute
   '/_app/compare': typeof AppCompareRoute
   '/_app/dashboard': typeof AppDashboardRoute
   '/_app/explore': typeof AppExploreRoute
@@ -196,6 +205,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/activity'
     | '/ai'
+    | '/chat'
     | '/compare'
     | '/dashboard'
     | '/explore'
@@ -216,6 +226,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/activity'
     | '/ai'
+    | '/chat'
     | '/compare'
     | '/dashboard'
     | '/explore'
@@ -237,6 +248,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/_app/activity'
     | '/_app/ai'
+    | '/_app/chat'
     | '/_app/compare'
     | '/_app/dashboard'
     | '/_app/explore'
@@ -373,6 +385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCompareRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/chat': {
+      id: '/_app/chat'
+      path: '/chat'
+      fullPath: '/chat'
+      preLoaderRoute: typeof AppChatRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/ai': {
       id: '/_app/ai'
       path: '/ai'
@@ -412,6 +431,7 @@ const AppSeniorsRouteWithChildren = AppSeniorsRoute._addFileChildren(
 interface AppRouteChildren {
   AppActivityRoute: typeof AppActivityRoute
   AppAiRoute: typeof AppAiRoute
+  AppChatRoute: typeof AppChatRoute
   AppCompareRoute: typeof AppCompareRoute
   AppDashboardRoute: typeof AppDashboardRoute
   AppExploreRoute: typeof AppExploreRoute
@@ -427,6 +447,7 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppActivityRoute: AppActivityRoute,
   AppAiRoute: AppAiRoute,
+  AppChatRoute: AppChatRoute,
   AppCompareRoute: AppCompareRoute,
   AppDashboardRoute: AppDashboardRoute,
   AppExploreRoute: AppExploreRoute,
